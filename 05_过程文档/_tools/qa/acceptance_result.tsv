@@ -1,0 +1,28 @@
+TC-01	PASS	注册成功：t_user 新行 id=3 member_name=zhanghan01 user_type=NORMAL member_start_time=NULL member_end_time=NULL create_time=2026-12-15 19:14:58 contact=13593800419 hash=842ee55cbfa1…(SHA-256+盐)
+TC-02	PASS	提示文案="该会员名称已被注册，请更换"；t_user 中 zhanghan01 行数=1
+TC-03	PASS	①空提交="请填写完整的注册信息"；②名称zh="会员名称为 4~20 位，需以字母开头，仅含字母、数字、下划线"；③密码123456="密码为 8~20 位，需同时包含字母和数字"；④手机号10位="请输入正确的 11 位手机号"
+TC-04	PASS	3位abc=拒绝("会员名称为 4~20 位，需以字母开头，仅含字母、数字、下划线")；4位abcd=通过；20位=通过；21位=拒绝；两次密码不一致="两次输入的密码不一致"
+TC-05	PASS	登录成功：user=zhanghan01，expired=false，提示="普通用户（可加入会议，创建会议需开通会员）"，last_login_time=2026-12-15 19:14:58
+TC-06	PASS	提示="账号或密码错误"
+TC-07	PASS	提示="账号或密码错误"（与 TC-06 同文案，不暴露账号是否存在）
+TC-08	PASS	登录成功 expired=true 提示="您的会员已于 2026-12-14 19:14:58 到期，续费后可创建会议"；库中 user_type 由 VIP 回写为 NORMAL
+TC-09	PASS	订单号=SM202612151914582241 套餐=月会员 天数=30 金额=30.00 支付方式=ALIPAY_SIM 支付状态=PAID before_end=NULL after_start=2026-12-15 19:14:58 after_end=2027-01-14 19:14:58；库中 user_type=VIP
+TC-10	PASS	第二单 after_start 不变=2026-12-15 19:14:58 before_end=原 end=2027-01-14 19:14:58 after_end=原 end+90 天=2027-04-14 19:14:58 金额=68.00 支付方式=WECHAT_SIM
+TC-11	PASS	到期降级登录 expired=false；重算：after_start=支付时间 2026-12-15 19:14:58 after_end=start+120 天 2027-04-14 19:14:58 金额=198.00
+TC-13	PASS	t_recharge_order 共 3 单（zhanghan01）；最近单字段齐全：order_no=SM202612151914582302 member_name=zhanghan01 member_type=YEAR/年会员 duration_days=120 amount=198.00 pay_method=ALIPAY_SIM(支付宝（模拟）) pay_status=PAID before_end=2026-12-14 19:14:58 after_start/after_end/create/pay_time 均非空
+TC-12	PASS	取消支付不落单：调用前订单数=3，取消后订单数=3（RechargeView.onRecharge 弹窗返回非确认项时不调用 RechargeService（见 RechargeView 源码/截图 A12））
+TC-14	PASS	①普通用户被拒="该功能仅会员可用，是否前往充值？"；②主题空="请填写 1~50 个字符的会议主题"；③51字="请填写 1~50 个字符的会议主题"；④50字通过（会议号 219315261）；⑤主题「期末答辩准备会」创建成功：9 位会议号 841259485 状态 SCHEDULED 成员 1 人（HOST）
+TC-15	PASS	①12345→"请输入 9 位数字会议号"；②999999999→"会议号不存在，请检查后重试"；③输入 841259485 加入成功；成员数=2（含 qaguest/PARTICIPANT）；④关闭再加入（重复加入）幂等，成员数仍=2
+TC-16	PASS	主持人开始会议进入 ONGOING；参会者客户端尝试 开始/结束/共享屏幕（界面禁用 + 业务层 assertHost）：start→"仅会议主持人可执行该操作"、end→"仅会议主持人可执行该操作"；会议状态仍=ONGOING
+TC-17	PASS	开始会议→自动录制：参会端实时收到屏幕/摄像头帧 397 帧、音频帧 63 帧（成员 2 人）；录制 10s ok=true，mp4=meeting_647766352.mp4 612643 B；前置校验（摄像头与屏幕都关不让开始）：MeetingRoomController.onStart() L316-322 提示「请至少开启摄像头或屏幕共享后再开始会议」（界面层，截图说明）
+TC-18	PASS	①正常结束：结束会议→FFmpeg 写 q 优雅收尾→落盘 recordings/meeting_647766352.mp4（612643B）；ffprobe: codec_name=h264  width=1280  height=720  r_frame_rate=15/1  codec_name=aac  r_frame_rate=0/0  duration=10.266667  size=612643；DB status=ENDED recording_status=SAVED recording_path=recordings/meeting_647766352.mp4 recording_size=612643 duration_sec=11
+TC-18	PASS	①同上；②异常退出兜底：另建会议 412886193 开始后不结束→模拟重启 recoverAbnormalMeetings() 处理 1 场→status=ENDED abnormal_flag=1 recording_status=FAILED（无文件判 FAILED）
+TC-19	PASS	含语音录制 mp4（会议 297706542，310258B，TTS 会议通知 18.85s）结束会议后自动触发 generateAsync，等待 3246ms 后 status=DONE word_count=122 transcribe_ms=2952 model=small file=minutes/meeting_297706542.txt；正文摘录："[00:00:00] 大家好,今天是智能会议系统期末时训的评审会议, [00:00:05] 我们讨论会议技要和会员充值的进度。 [00:00:09] 张三负责技要生成模块,李四负责…"；另：实录场 647766352（麦克风未拾音）触发静音护栏→status=FAILED error_msg="未识别到有效语音内容"
+TC-21	PASS	minutes/meeting_297706542.txt（UTF-8，705 字符）逐项核对命中 14/14：抬头(标题/会议号/主持人/参会人/开始/结束/录制文件/转写模型/关键词/生成时间)=true；【转写全文】=true；[hh:mm:ss] 时间戳行=true；声明行=true
+TC-22	PASS	①查看正文 readContentFile 返回全文 705 字符（含【转写全文】）；②临时把 txt 改名后重读：以 t_minutes.content 兜底返回 122 字符；已改回原文件名
+TC-23	PASS	①"答辩"（标题/正文词）命中 1 条；②"期末答辩准备会"（标题词）命中 1 条；③参会人姓名 "qaguest" 命中 1 条（keywords 前置参会人）；④正文词 "大家好" 命中 1 条
+TC-24	PASS	①空→"请输入查询关键字"；②纯空格→"请输入查询关键字"；③31 字→"关键字不能超过 30 个字符"；④6 个词→"关键字最多 5 个"
+TC-25	PASS	①"量子计算"命中 0 条（空结果态）；②未参会的 qaother 搜索 "答辩" 命中 0 条（EXISTS 数据隔离生效）
+TC-26	PASS	①"答辩 期末"（双词 AND）命中 1 条；②"%" 命中 0 条（已转义为字面量，不返回全部）；③"_" 命中 0 条
+TC-20	PASS	①停 Whisper（pid=56908，health 不通=true）后对会议 473850937 生成纪要→status=FAILED 提示="无法连接转写服务，请确认本地 Whisper 服务已启动"；②重新启动服务 loaded=true=true；③retry(id=3) → status=DONE retry_count=1 word_count=122
+# SUMMARY	PASS=27	FAIL=0

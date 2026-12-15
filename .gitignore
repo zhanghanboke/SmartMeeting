@@ -31,3 +31,12 @@ config.local.properties
 .classpath
 .project
 .settings/
+
+# ---------- 交付/临时大文件 ----------
+06_提交包/*.zip
+01_工程源码/SmartMeeting/tools/whisper/test_audio/
+03_截图与图稿/测试证据/_*.log
+03_截图与图稿/测试证据/_*.txt
+05_过程文档/_tc_rows.json
+05_过程文档/_tools/**/out/
+**/__pycache__/
