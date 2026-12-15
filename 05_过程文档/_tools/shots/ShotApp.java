@@ -14,6 +14,7 @@ import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.TextInputControl;
 import javafx.scene.image.WritableImage;
 import javafx.stage.Stage;
@@ -196,15 +197,31 @@ public class ShotApp extends Application {
         at(75300, () -> clickDialogBtn("模拟收银台", "完成"));
         at(77600, () -> shot(main.getScene(), "A20_充值后_会员生效与最近充值记录.png"));
 
+        // 答辩演示：收银台异常分支（选「演示：模拟支付失败」→ 确认支付 → 支付失败态，不落单不扣款 → 关闭）
+        at(78200, () -> fireBtn(main.getScene(), "立即充值（模拟支付）"));
+        at(79800, () -> {
+            Window w = windowByTitle("模拟收银台");
+            if (w != null) {
+                ComboBox<String> demo = comboBoxByStyle(w.getScene(), "cashier-demo");
+                if (demo != null) demo.setValue("演示：模拟支付失败");
+            }
+        });
+        at(80200, () -> clickDialogBtn("模拟收银台", "确认支付"));
+        at(82600, () -> {
+            Window w = windowByTitle("模拟收银台");
+            if (w != null) shot(w.getScene(), "A19b_支付失败_演示分支.png");
+        });
+        at(83000, () -> clickDialogBtn("模拟收银台", "关闭"));
+
         // 个人中心 + 加入会议页
-        at(78100, () -> currentMain().navigate(MainView.PAGE_PROFILE));
-        at(79800, () -> shot(main.getScene(), "A21_个人中心.png"));
-        at(80100, () -> currentMain().navigate(MainView.PAGE_JOIN));
-        at(81600, () -> {
+        at(83800, () -> currentMain().navigate(MainView.PAGE_PROFILE));
+        at(85500, () -> shot(main.getScene(), "A21_个人中心.png"));
+        at(85800, () -> currentMain().navigate(MainView.PAGE_JOIN));
+        at(87300, () -> {
             setByPrompt(main.getScene(), "请输入 9 位数字会议号", DONE_NO);
             shot(main.getScene(), "A22_加入会议页.png");
         });
-        at(82400, () -> finish());
+        at(88100, () -> finish());
 
         for (Object[] s : sched) {
             PauseTransition pt = new PauseTransition(Duration.millis((Long) s[0]));
@@ -215,6 +232,20 @@ public class ShotApp extends Application {
             pt.play();
         }
         System.out.println("[SHOTS] outDir=" + outDir);
+    }
+
+    ComboBox<String> comboBoxByStyle(Scene sc, String styleClass) {
+        if (sc == null) {
+            return null;
+        }
+        for (Node n : sc.getRoot().lookupAll(".combo-box")) {
+            if (n instanceof ComboBox<?> cb && cb.getStyleClass().contains(styleClass)) {
+                @SuppressWarnings("unchecked")
+                ComboBox<String> c = (ComboBox<String>) cb;
+                return c;
+            }
+        }
+        return null;
     }
 
     // ---------------------------------------------------------------- helpers
