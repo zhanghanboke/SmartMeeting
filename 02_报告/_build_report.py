@@ -380,6 +380,7 @@ def build_modules():
     p = add_body(p, "本轮补强（对照课程 PPT「JavaFX 前端动态效果：包括屏幕共享，倒计时效果实现」与设备需求）：① 会议室顶栏新增「会议倒计时」动态胶囊——按实际开始时间从配置 meeting.countdown.seconds（默认 3600s）每秒倒计时，剩余 ≤300s 或超时切换警示色（countdown-chip / countdown-warn）；会议右侧信息面板提供「会议时长」下拉（15/30/45/60/90/120 分钟 + 配置默认），仅主持人在待开始状态可调，开始后按所选时长倒计时并锁定；"
                     "② 右侧新增「本机设备」面板：摄像头 / 麦克风 ComboBox 候选来自 ffmpeg -list_devices（DeviceDetector.detect()），可「刷新」重新探测；切换设备时若该路正在采集，CaptureManager.updateDeviceInfo() 停旧 FFmpeg 进程并用新设备重启（未开启的那一路仅记录、下次打开生效）；"
                     "③ 底部「摄像头 / 麦克风」胶囊开关主持人/参会者均可随时手动开/关（屏幕共享仍仅主持人），独立验证 DeviceSwitchCheck 实测：手动开→出帧（56/74 帧）、关→停帧（新增 0）、再开→恢复出帧（42/24 帧）；摄像头 OBS Virtual Camera→ToDesk Camera（新增 81 帧）、麦克风 麦克风阵列→LenovoMicrophone（新增 74 帧）切换均 PASS。")
+    p = add_body(p, "本端自预览（V3.2，修复「屏幕共享看不到画面」）：MediaClient 发送屏幕/摄像头帧时同时通过本地回显（配置 media.localPreview=true，默认开）交给本机 UI 显示——主持人/开启摄像头的参会者自己也能在会议室主画面与右下角看到实时画面，不再只显示「本端不回显」占位；音频不回放（避免啸叫）；远端参会者照常接收 UDP 转发帧。截图 A10/A11 已更新为主机本端真实屏幕共享预览 + 摄像头画中画。另附局域网多机联机说明（§05_过程文档/11 与轻量客户端包）用于三台电脑联机演示。")
     p = _fig(p, _p4("S05a_MeetingServiceImpl_createMeeting.png"), 13.4, "MeetingServiceImpl.createMeeting() 会员门槛 + 9 位会议号生成（真实源码）", 4)
     p = _fig(p, _p4("S05b_MeetingServiceImpl_joinByNo.png"), 12.6, "MeetingServiceImpl.joinByNo() 按会议号加入（幂等）", 4)
     p = _fig(p, _p4("S06a_MeetingServiceImpl_start.png"), 12.0, "MeetingServiceImpl.start() 主持人权限 + 状态机 SCHEDULED→ONGOING", 4)
@@ -391,8 +392,8 @@ def build_modules():
     p = _fig(p, _pa("A06_创建会议页_普通用户.png"), 15.2, "创建会议页（普通用户视角：会员状态条 + 说明）", 4)
     p = _fig(p, _pa("A07_非会员创建会议被拦截_弹窗.png"), 10.5, "普通用户创建会议被拦截弹窗（去充值 / 取消）", 4)
     p = _fig(p, _pa("A09_会议创建成功_9位会议号弹窗.png"), 11.5, "会议创建成功弹窗（9 位会议号 + 复制 + 进入会议室）", 4)
-    p = _fig(p, _pa("A10_会议室_待开始_主持人视角.png"), 15.4, "会议室——待开始（主持人视角：右侧「本机设备」摄像头/麦克风下拉与刷新、成员列表、底部控制条）", 4)
-    p = _fig(p, _pa("A11_会议室_进行中_录制中_屏幕共享与摄像头.png"), 15.4, "会议室——进行中（顶栏会议倒计时、已勾选共享屏幕/摄像头/麦克风胶囊、录制中计时）", 4)
+    p = _fig(p, _pa("A10_会议室_待开始_主持人视角.png"), 15.4, "会议室——待开始（本机摄像头已自预览显示在右下角；右侧「本机设备」下拉与刷新、会议时长可调、成员列表、底部控制条）", 4)
+    p = _fig(p, _pa("A11_会议室_进行中_录制中_屏幕共享与摄像头.png"), 15.4, "会议室——进行中（主画面=本端共享屏幕实时预览、右下=摄像头画中画、顶栏倒计时、共享/摄像头/麦克风胶囊、录制中计时）", 4)
     p = _fig(p, _pa("A12_会议室_已结束_录制已保存.png"), 15.4, "会议室——已结束（录制已保存并自动触发纪要生成）", 4)
     p = _fig(p, _pa("A13_会议室_已结束_纪要已生成_只读.png"), 15.4, "会议室（只读）——已结束会议可查看纪要状态并进入纪要全文", 4)
     p = _fig(p, _pe("T01_ffprobe实录mp4与产物文件.png"), 15.2, "真实录制 MP4 的 ffprobe 校验（h264 1280×720 15fps + aac 48kHz，10.27s，612,643B）与 recordings/minutes 产物", 4)

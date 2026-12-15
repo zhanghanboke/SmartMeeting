@@ -41,3 +41,5 @@ config.local.properties
 05_过程文档/_tools/**/out/
 **/__pycache__/
 05_过程文档/_tools/shots/*.log
+06_提交包/SmartMeeting_局域网客户端/
+06_提交包/SmartMeeting_局域网客户端_*.zip

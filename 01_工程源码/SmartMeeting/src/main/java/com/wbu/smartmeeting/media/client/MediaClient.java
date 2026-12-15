@@ -73,6 +73,8 @@ public final class MediaClient implements FrameSink, AutoCloseable {
     private volatile int roomId;
     private volatile int memberId;
     private volatile String status = "SCHEDULED";
+    /** 本地自预览开关（默认开）：发送端同时显示自己的屏幕/摄像头画面；仅本机生效，不改变网络转发。 */
+    private volatile boolean localPreview = com.wbu.smartmeeting.util.Config.getBool("media.localPreview", true);
 
     // ------------------------------------------------------------------ 监听器
 
@@ -297,6 +299,9 @@ public final class MediaClient implements FrameSink, AutoCloseable {
 
     @Override
     public void sendScreenFrame(byte[] jpeg) {
+        if (jpeg != null && localPreview) {
+            deliverLocalVideo(MediaType.SCREEN.code(), jpeg);
+        }
         UdpMediaSender s = sender;
         if (s != null) {
             s.submit(MediaType.SCREEN.code(), jpeg);
@@ -305,9 +310,30 @@ public final class MediaClient implements FrameSink, AutoCloseable {
 
     @Override
     public void sendCameraFrame(byte[] jpeg) {
+        if (jpeg != null && localPreview) {
+            deliverLocalVideo(MediaType.CAMERA.code(), jpeg);
+        }
         UdpMediaSender s = sender;
         if (s != null) {
             s.submit(MediaType.CAMERA.code(), jpeg);
+        }
+    }
+
+    /**
+     * 本端自预览（主持人/开启摄像头麦克风的参会者）：把自己采集的屏幕/摄像头画面同时交给本机监听器显示，
+     * 只在本机 UI 显示、不进入网络（服务端不回发发送者自己的帧；音频不回放，避免啸叫）。可用 media.localPreview=false 关闭。
+     */
+    private void deliverLocalVideo(byte mediaType, byte[] jpeg) {
+        if (listeners.isEmpty()) {
+            return;
+        }
+        VideoFrame f = new VideoFrame(memberId, mediaType, jpeg, System.currentTimeMillis());
+        for (MediaListener l : listeners) {
+            try {
+                l.onVideoFrame(f);
+            } catch (RuntimeException e) {
+                LOG.fine(() -> "本地预览回调异常：" + e.getMessage());
+            }
         }
     }
 
