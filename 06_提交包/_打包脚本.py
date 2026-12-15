@@ -64,7 +64,7 @@ def main():
             p = os.path.join(ROOT, f)
             if os.path.exists(p):
                 zf.write(p, f); n += 1
-        for d in ["运行脚本", "02_报告", "04_老师材料", "05_过程文档", "03_截图与图稿", "01_工程源码"]:
+        for d in ["运行脚本", "02_报告", "02_答辩PPT", "04_老师材料", "05_过程文档", "03_截图与图稿", "01_工程源码"]:
             before = len(zf.namelist())
             add_tree(zf, d)
             n += len(zf.namelist()) - before
