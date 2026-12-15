@@ -1,7 +1,8 @@
 # 武商院智会（WBU Meet）· 智能会议系统 · SmartMeeting
 
 > 应用显示品牌：**武商院智会（WBU Meet · 智能会议系统）**，应用图标为**武汉商学院校徽**（`src/main/resources/ui/wbu_logo.png`，取自任务书封面）；工程名 / Maven artifactId / Java 包名 / 启动类保持 `SmartMeeting`，所有脚本与命令不变。
-> 界面主题：深空蓝紫侧栏 + 极光渐变登录页 + 玻璃拟态卡片 + SVG 图标（`ui/smartmeeting.css` v2 · `ui/Icons.java` · `ui/Brand.java`）。
+> 界面主题：**淡蓝色 v3**（晴空淡蓝渐变 + 白色卡片 + 天蓝→蔚蓝渐变主色 + 淡蓝侧栏/登录极光；`ui/smartmeeting.css` v3 · `ui/Icons.java` · `ui/Brand.java`）。
+> 特色功能：现代化**模拟收银台**（选支付方式+15 分钟倒计时 → 支付处理中 3 步进度 → 成功回执/失败重试/取消不落单，`ui/CashierDialog.java`）；会议室**本机设备选择**（摄像头/麦克风下拉 + 刷新，采集时可热切换）与**手动开关胶囊**（摄像头/麦克风主持人与参会者均可开/关）；**会议倒计时**动态效果（`meeting.countdown.seconds=3600`）；**语音文件持久化**（`recordings/meeting_{会议号}.wav` 与 MP4 同目录保留）。
 
 
 > 武汉商学院　《面向对象程序设计》期末综合实训　2026—2027 学年第 1 学期

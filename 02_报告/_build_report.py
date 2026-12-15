@@ -341,8 +341,10 @@ def insert_table_after(anchor, header, rows, widths, font_size=9.0, header_size=
 def build_modules():
     anchor = find_par("4.系统设计模块")
     p = add_body(anchor, "按任务书 6 个模块给出「实现要点 + 核心源码截图 + 真实运行效果 / 数据库证据」。源码截图由 `05_过程文档/_tools/code_shot.py` 从最终源码按花括号配对截取（图题含真实行号）；"
-                        "界面截图由 `ShotMain` 真实启动应用并按时间线驱动界面操作后对 JavaFX Scene 快照产生（A 系列 23 张）；数据库查询与 ffprobe 等终端证据（D/T 系列）全部来自真实命令输出。")
-    p = add_body(p, "界面外观在报告定稿前做了一次现代化迭代：以任务书封面校徽为源生成透明底校徽图标（`src/main/resources/ui/wbu_logo.png`，512×512），用作窗口/任务栏图标、登录页与侧栏品牌徽章、弹窗图标；应用显示品牌升级为「武商院智会（WBU Meet · 智能会议系统）」，窗口标题同步（工程 artifactId / Java 包名 / 启动类仍为 SmartMeeting，运行脚本与命令不变）。主题重写为深空蓝紫渐变 + 玻璃拟态卡片（`ui/smartmeeting.css` v2），侧栏导航/按钮/会议室控制条配内联 SVG 图标（`ui/Icons.java`），页面切换淡入动画，充值页季度套餐加「推荐」角标；23 张界面截图均以新版界面重新真实采集。")
+                        "界面截图由 `ShotMain` 真实启动应用并按时间线驱动界面操作后对 JavaFX Scene 快照产生（A 系列 24 张）；数据库查询与 ffprobe 等终端证据（D/T 系列）全部来自真实命令输出。")
+    p = add_body(p, "界面与体验迭代（报告定稿前两轮）：① 品牌与图标——以任务书封面校徽为源生成透明底校徽图标（ui/wbu_logo.png，512×512），用于窗口/任务栏图标、登录页与侧栏品牌徽章、模态窗与 Alert 图标；显示品牌「武商院智会（WBU Meet · 智能会议系统）」（工程 artifactId / Java 包名 / 启动命令不变）。"
+                        "② 淡蓝主题 v3——ui/smartmeeting.css 重写为晴空淡蓝（#F2F9FF→#E8F4FF 画布、白色圆角卡片、天蓝 #38BDF8→蔚蓝 #3B82F6 渐变主色、淡蓝渐变侧栏、淡蓝极光登录页与白色卡片表单），统一表格/套餐卡/会议室/弹窗与 Alert；内联 SVG 图标库（ui/Icons.java）、页面切换淡入动画。"
+                        "③ 本轮功能完善——模拟收银台三态流程（ui/CashierDialog.java）、会议室「本机设备」摄像头/麦克风下拉切换与底部胶囊手动开关、顶栏「会议倒计时」动态效果、语音文件 recordings/meeting_{会议号}.wav 持久化；24 张界面截图均以新版界面真实重采。")
 
     # ---------- 4.1 注册 ----------
     p = add_subhead(p, "4.1 会议注册模块")
@@ -376,6 +378,9 @@ def build_modules():
                     "`AbstractFfmpegCapture` 以模板方法（start() 定骨架，子类实现 buildCommand/parseStdout）统一三路采集。")
     p = add_body(p, "录制：主持人点「开始会议」后自动 `RecordingService.start()` 启动 FFmpeg 录制进程（桌面主画面 1280×720 + 右下角摄像头画中画 320×180 overlay + 麦克风 AAC，libx264 veryfast / +faststart，上限 7200s，无摄像头/麦克风自动降级变体）；"
                     "结束时 `stopAndWait()` 向 stdin 写 `q` 优雅收尾（MP4 moov 落盘），waitFor 8s 超时 `taskkill /F /T` 兜底；随后 `markRecording(SAVED, recordings/meeting_{会议号}.mp4, 字节数, 时长)` 回写 `t_meeting` 并触发纪要生成。")
+    p = add_body(p, "本轮补强（对照课程 PPT「JavaFX 前端动态效果：包括屏幕共享，倒计时效果实现」与设备需求）：① 会议室顶栏新增「会议倒计时」动态胶囊——按实际开始时间从 meeting.countdown.seconds（默认 3600s）每秒倒计时，剩余 ≤300s 或超时切换警示色（countdown-chip / countdown-warn）；"
+                    "② 右侧新增「本机设备」面板：摄像头 / 麦克风 ComboBox 候选来自 ffmpeg -list_devices（DeviceDetector.detect()），可「刷新」重新探测；切换设备时若该路正在采集，CaptureManager.updateDeviceInfo() 停旧 FFmpeg 进程并用新设备重启（未开启的那一路仅记录、下次打开生效）；"
+                    "③ 底部「摄像头 / 麦克风」胶囊开关主持人/参会者均可随时手动开/关（屏幕共享仍仅主持人），独立验证 DeviceSwitchCheck 实测：手动开→出帧（56/74 帧）、关→停帧（新增 0）、再开→恢复出帧（42/24 帧）；摄像头 OBS Virtual Camera→ToDesk Camera（新增 81 帧）、麦克风 麦克风阵列→LenovoMicrophone（新增 74 帧）切换均 PASS。")
     p = _fig(p, _p4("S05a_MeetingServiceImpl_createMeeting.png"), 13.4, "MeetingServiceImpl.createMeeting() 会员门槛 + 9 位会议号生成（真实源码）", 4)
     p = _fig(p, _p4("S05b_MeetingServiceImpl_joinByNo.png"), 12.6, "MeetingServiceImpl.joinByNo() 按会议号加入（幂等）", 4)
     p = _fig(p, _p4("S06a_MeetingServiceImpl_start.png"), 12.0, "MeetingServiceImpl.start() 主持人权限 + 状态机 SCHEDULED→ONGOING", 4)
@@ -387,23 +392,25 @@ def build_modules():
     p = _fig(p, _pa("A06_创建会议页_普通用户.png"), 15.2, "创建会议页（普通用户视角：会员状态条 + 说明）", 4)
     p = _fig(p, _pa("A07_非会员创建会议被拦截_弹窗.png"), 10.5, "普通用户创建会议被拦截弹窗（去充值 / 取消）", 4)
     p = _fig(p, _pa("A09_会议创建成功_9位会议号弹窗.png"), 11.5, "会议创建成功弹窗（9 位会议号 + 复制 + 进入会议室）", 4)
-    p = _fig(p, _pa("A10_会议室_待开始_主持人视角.png"), 15.4, "会议室——待开始（主持人视角：屏幕主画面/摄像头小窗占位、成员列表、底部控制条）", 4)
-    p = _fig(p, _pa("A11_会议室_进行中_录制中_屏幕共享与摄像头.png"), 15.4, "会议室——进行中（已勾选共享屏幕/摄像头，录制中计时）", 4)
+    p = _fig(p, _pa("A10_会议室_待开始_主持人视角.png"), 15.4, "会议室——待开始（主持人视角：右侧「本机设备」摄像头/麦克风下拉与刷新、成员列表、底部控制条）", 4)
+    p = _fig(p, _pa("A11_会议室_进行中_录制中_屏幕共享与摄像头.png"), 15.4, "会议室——进行中（顶栏会议倒计时、已勾选共享屏幕/摄像头/麦克风胶囊、录制中计时）", 4)
     p = _fig(p, _pa("A12_会议室_已结束_录制已保存.png"), 15.4, "会议室——已结束（录制已保存并自动触发纪要生成）", 4)
     p = _fig(p, _pa("A13_会议室_已结束_纪要已生成_只读.png"), 15.4, "会议室（只读）——已结束会议可查看纪要状态并进入纪要全文", 4)
     p = _fig(p, _pe("T01_ffprobe实录mp4与产物文件.png"), 15.2, "真实录制 MP4 的 ffprobe 校验（h264 1280×720 15fps + aac 48kHz，10.27s，612,643B）与 recordings/minutes 产物", 4)
 
     # ---------- 4.4 会员充值 ----------
     p = add_subhead(p, "4.4 会议用户会员功能（会员充值）")
-    p = add_body(p, "三档套餐按任务书原文天数：月会员 30 天 ¥30.00、季度会员 90 天 ¥68.00、年会员 120 天 ¥198.00（年会员 120 天照抄原文，报告注明）；「立即充值（模拟支付）」弹出「模拟收银台」选择支付方式（支付宝（模拟）/微信支付（模拟），不接真实支付 API），"
-                    "确认支付后 RechargeService.recharge 单事务执行：`SELECT … FOR UPDATE` 锁用户行 → 计算 T=支付时间、D=套餐天数 → 未到期（VIP 且 end>T）`after_start=原 start、after_end=原 end+D`（顺延）；首次/到期 `after_start=T、after_end=T+D`（重算）→ "
-                    "生成 20 位订单号 `SM`+yyyyMMddHHmmss+4 位随机（撞号重试 ≤5 次）→ INSERT t_recharge_order（PAID、before_end_time/after_start_time/after_end_time、amount、pay_method…）→ UPDATE t_user（user_type='VIP'、会员起止）→ commit。收银台点「取消」/关闭不调用服务、不落单。")
+    p = add_body(p, "三档套餐按任务书原文天数：月会员 30 天 ¥30.00、季度会员 90 天 ¥68.00、年会员 120 天 ¥198.00（年会员 120 天照抄原文，报告注明；季度卡带「推荐」角标）。点击「立即充值（模拟支付）」打开现代化「模拟收银台」（ui/CashierDialog.java，不接入真实支付 API、不产生真实扣款），把模拟支付做成贴近真实在线支付的流程与状态反馈："
+                    "【选支付方式】订单摘要（商品 / 会员到期 / 应付金额）+ 支付宝（模拟）/ 微信支付（模拟）单选卡片 + 15:00 支付倒计时（归零→支付超时，订单不创建）；确认支付后进入【支付处理中】进度环 + 3 步状态（1/3 创建订单并锁定会员账户 → 2/3 请求支付渠道 → 3/3 等待支付结果确认，处理中禁止关闭窗口）；"
+                    "后台调用 RechargeService.recharge 单事务（FOR UPDATE 锁行 → 按 T/D 计算顺延或重算 → 20 位订单号撞号重试 → INSERT t_recharge_order → UPDATE t_user → commit）→ 成功切【支付成功】回执（订单号、模拟交易流水号 21 位 ALI/WXP+订单后 18 位、支付方式、实付金额、支付时间、会员套餐·有效期至、支付状态 已支付(PAID)·即时到账）；"
+                    "失败 / 超时 / 系统异常切【支付失败 / 支付超时】（未扣款、无会员变更，可「重新支付」或「关闭」）；选单阶段取消或关窗→不落单。充值记录表新增「状态」列（PAID→已支付），成功后在页面顶部显示含订单号与状态的绿色成功条并刷新身份与最近充值记录。")
     p = _fig(p, _p4("S04_RechargeServiceImpl_recharge_a.png"), 13.2, "RechargeServiceImpl.recharge() 前段：校验 → 事务开启 → FOR UPDATE 锁行 → 有效期计算", 4)
     p = _fig(p, _p4("S04_RechargeServiceImpl_recharge_b.png"), 13.0, "RechargeServiceImpl.recharge() 后段：订单号重试写入 → 更新 t_user → commit / rollback", 4)
-    p = _fig(p, _pa("A17_会员充值页_普通用户三档套餐.png"), 15.4, "会员充值页（现金身份条 + 三档套餐卡 + 立即充值（模拟支付））", 4)
-    p = _fig(p, _pa("A18_模拟收银台_弹窗.png"), 11.0, "模拟收银台弹窗（套餐/有效期/到期/应付金额/支付方式单选/确认支付/取消）", 4)
-    p = _fig(p, _pa("A19_充值成功_提示弹窗.png"), 10.5, "充值成功提示弹窗（已生效 + 会员有效期至 …）", 4)
-    p = _fig(p, _pa("A20_充值后_会员生效与最近充值记录.png"), 15.4, "充值后：会员生效（身份徽标变会员）与最近充值记录（20 位订单号/套餐/天数/金额/支付方式/支付时间）", 4)
+    p = _fig(p, _pa("A17_会员充值页_普通用户三档套餐.png"), 15.4, "会员充值页（身份条 + 三档套餐卡（季度带「推荐」角标）+ 立即充值（模拟支付））", 4)
+    p = _fig(p, _pa("A18_模拟收银台_选择支付方式.png"), 11.8, "模拟收银台——订单摘要 + 支付宝（模拟）/ 微信支付（模拟）单选卡片 + 15:00 支付倒计时 + 确认支付/取消", 4)
+    p = _fig(p, _pa("A18b_支付处理中_进度.png"), 11.8, "支付处理中——进度环 + 3 步状态（创建订单并锁定账户 → 请求支付渠道 → 等待支付结果确认，不可关闭）", 4)
+    p = _fig(p, _pa("A19_支付成功_回执.png"), 11.8, "支付成功回执——订单号 / 模拟交易流水号 / 支付方式 / 实付金额 / 支付时间 / 会员套餐与有效期 / 支付状态", 4)
+    p = _fig(p, _pa("A20_充值后_会员生效与最近充值记录.png"), 15.4, "充值完成：页面成功条（含订单号与已支付状态）与最近充值记录（新增「状态」列：已支付）", 4)
     p = _fig(p, _pe("D02_t_recharge_order充值订单表.png"), 15.4, "t_recharge_order 真实数据（3 单：月 30 天→季度 90 天顺延→年 120 天重算，金额 30.00/68.00/198.00）", 4)
 
     # ---------- 4.5 会议纪要 ----------
@@ -415,6 +422,7 @@ def build_modules():
                     "关键词由 KeywordExtractor 取 2~4 字 n-gram top8 并**前置参会人姓名**）→ 写 `minutes/meeting_{会议号}.txt`（UTF-8）→ upsert t_minutes(DONE, content/keywords/file_path/word_count/transcribe_ms/model) → 发布 MinutesReadyEvent → UI 刷新。失败写 FAILED+error_msg，主持人可在纪要详情/会议室「重新生成纪要」（retry_count+1）。")
     p = add_body(p, "本地 Whisper 服务（`tools/whisper/whisper_server.py`）：Python 3.13 + Flask 3.1.3 + faster-whisper 1.2.1，GET /health + POST /v1/audio/transcriptions（multipart：file/model/language/response_format=json|text|verbose_json），模型 small 本地离线加载（tools/whisper/models，464MB），CPU int8 推理、VAD 过滤、串行锁；"
                     "实测 20.00s 中文语音 3.11s（RTF 0.16）、18.85s 2.95s（RTF 0.16），本机 RTX 4060 因未装 CUDA 运行时回落 CPU（配置可切）。")
+    p = add_body(p, "语音文件持久化（任务书技术栈「FFmpeg 采集并生成 MP4 和语音文件」）：MinutesServiceImpl.extractAudio 将 16k 单声道 s16le wav 直接输出到 recordings/meeting_{会议号}.wav（不再按临时文件删除），与 recordings/meeting_{会议号}.mp4 同目录保留，可独立回放或重新转写；纪要 txt 仍写 minutes/meeting_{会议号}.txt、转写正文入库 t_minutes。实测截图流程（会议 753350170）已生成 meeting_753350170.mp4 与 meeting_753350170.wav。")
     p = _fig(p, _p4("S11a_MinutesServiceImpl_generateAsync.png"), 12.8, "MinutesServiceImpl.generateAsync() 异步入口（PENDING → 后台提交 → 去重）", 4)
     p = _fig(p, _p4("S11b_MinutesServiceImpl_runTask_a.png"), 12.2, "runTask() 前段：录制文件校验 + FFmpeg 抽 16k 单声道 wav", 4)
     p = _fig(p, _p4("S11b_MinutesServiceImpl_runTask_b.png"), 13.0, "runTask() 后段：Whisper 就绪 → 转写 → 组装纪要 → 写 txt → upsert DONE → 事件", 4)
@@ -460,7 +468,7 @@ def build_tests():
     p = add_body(anchor, "测试环境：Windows 11 · Temurin JDK 21.0.12 · Maven 3.10.3 · JavaFX 21.0.6 · MySQL 9.0.1（库 smart_meeting_pro，6 表）· FFmpeg 7.1.1 · 本地 Whisper 服务 127.0.0.1:8790（faster-whisper 1.2.1 + small 模型，CPU int8，实测 RTF≈0.16，20s 音频约 3.1s）。"
                         "测试策略分四层：① JUnit 5 单元/集成测试 18 个测试类 101 例（含真库 BackendIntegrationTest 6 场景、media 5 类 21 例、Whisper 客户端/进程管理/多部分构建等）；② 服务层验收执行器 AcceptanceRunner 按 26 条测试要点逐条断言（真库/真文件）；"
                         "③ 真实媒体 E2E：同 JVM 内嵌 MeetingMediaServer + 主持人/参会者 2 个 MediaClient + 真实 FFmpeg 采集（gdigrab 桌面 / OBS Virtual Camera / 麦克风阵列）→ 自动录制 → ffprobe → 本地 Whisper 转写 → 纪要 txt/入库/检索；"
-                        "④ 界面级：ShotMain 真实启动应用驱动操作并采集 23 张界面截图。")
+                        "④ 界面级：ShotMain 真实启动应用驱动操作并采集 24 张界面截图。")
     p = add_subhead(p, "5.1 系统测试执行表（26 条测试要点 · 8 列）")
     p = add_body(p, "下表逐条给出真实执行结果（原始记录 `05_过程文档/_tools/qa/acceptance_result.tsv`，27 条断言记录全部 PASS；详细版见 `05_过程文档/07_测试用例执行记录.md`，缺陷台账见 `08_缺陷跟踪.md`）。「是否修复」列："
                     "「—（首轮通过）」表示首次执行即通过；TC-19 备注中说明首轮静音护栏观察与输入调整；D-01~D-04 为单元测试阶段发现并修复后复测通过（见第 6 章）。")
@@ -478,7 +486,7 @@ def build_tests():
     p2 = add_subhead(p2, "5.2 测试统计与结论")
     p2 = add_body(p2, "26 条测试要点 TC-01~TC-26 全部通过（26/26）；JUnit 自动化 101/101 通过（BUILD SUCCESS）；验收断言 27 条记录全 PASS；真实媒体 E2E：参会端收到屏幕/摄像头帧 397 帧、音频帧 63 帧，真实录制 mp4 612,643B（h264 1280×720 15fps + aac 48kHz，10.27s），"
                         "含语音测试 mp4 转写 DONE（3.2s，word_count=122，transcribe_ms=2952，model=small），停 Whisper 服务后 FAILED 提示「无法连接转写服务，请确认本地 Whisper 服务已启动」、重启服务 retry 后 DONE（retry_count=1）；"
-                        "界面 23 张截图覆盖登录、注册、主界面、普通用户拦截、会议室待开始/进行中录制中/已结束、纪要只读与详情、充值页/收银台/成功提示、查询命中/无结果、个人中心等。")
+                        "界面 24 张截图覆盖登录、注册、主界面、普通用户拦截、会议室待开始/进行中录制中/已结束、纪要只读与详情、充值页/收银台/成功提示、查询命中/无结果、个人中心等。")
     p2 = _fig(p2, _pe("T04_mvn_test_101全通过.png"), 13.0, "mvn -o test 真实输出：18 个测试类 101 个用例全部通过（BUILD SUCCESS，25.95s）", 5)
     return p2
 
@@ -534,9 +542,9 @@ def build_ai():
                     "给出总体架构、技术选型（每项含被否决方案）、包结构与类契约、会议媒体与录制方案、Whisper 纪要子系统、数据模型、接口契约、安全与里程碑，全部能落地、不编造」；"
                     "② 给后端工程师的核心要求——「按 00b 裁决与 03 数据契约（表/列/枚举一字不改）实现 util/model/dao/service/whisper/app 与 pom，全部 PreparedStatement；PasswordUtil 与 MySQL SHA2 同口径；充值单事务 FOR UPDATE；纪要后台线程 + 重试；写 JUnit 单元与真库集成测试并跑绿」；"
                     "③ 给前端工程师的核心要求——「pure Java 构建 10 个 JavaFX 页面 + MeetingRoomController + CSS；浅色统一主题；全部提示文案按 01 需求；接真实 Service/MediaClient/RecordingService；实跑 javafx:run 验证」；"
-                    "④ 给 Whisper 服务工程师——「Flask + faster-whisper，OpenAI 兼容 /v1/audio/transcriptions 与 /health，模型 small 本地离线，实测并写实测文档，数字真实」。返回结果均为实际文件（见报告产品清单：源码 124 类、SQL 252 行、设计文档 6 份、模型图 15 张、界面截图 23 张、测试证据 10 张、报告本文件）。")
+                    "④ 给 Whisper 服务工程师——「Flask + faster-whisper，OpenAI 兼容 /v1/audio/transcriptions 与 /health，模型 small 本地离线，实测并写实测文档，数字真实」。返回结果均为实际文件（见报告产品清单：源码 124 类、SQL 252 行、设计文档 6 份、模型图 15 张、界面截图 24 张、测试证据 10 张、报告本文件）。")
     p = add_body(p, "【使用后的结果】AI 产出全部经过真实环境验证后才被采信：`mvn -o test` 18 个测试类 101 个用例通过（图 5-1）；`AcceptanceRunner` 按 26 条测试要点实测（含真实 FFmpeg 采集/录制与本地 Whisper 转写）26/26 通过；"
-                    "`ShotMain` 真实启动应用得到 23 张界面截图（A01~A22）；数据库 6 表真实数据（D01~D05）。未通过验证或无法实测的内容（如 Whisper 单分钟耗时估算、GPU/CUDA 可用性）均标注「未实测/待确认」并改为实测值回填，未编造任何数据。")
+                    "`ShotMain` 真实启动应用得到 24 张界面截图（A01~A22）；数据库 6 表真实数据（D01~D05）。未通过验证或无法实测的内容（如 Whisper 单分钟耗时估算、GPU/CUDA 可用性）均标注「未实测/待确认」并改为实测值回填，未编造任何数据。")
     p = add_body(p, "【调试过程】AI 产出并非一次通过，真实调试记录（详见 05_调试过程与缺陷台账与 08_缺陷跟踪）：① KeywordExtractor 静态 Set.of 重复词「不过」导致类初始化失败（8 用例报错）→ 去重初始化后 8/8；"
                     "② Multipart 起始边界断言失败 → 统一口径 5/5；③ Whisper /health 未校验 loaded=true → 修正判据 8/8；④ 日志格式与断言不一致 → 统一 4/4；⑤ 摄像头 Integrated Camera 出纯黑帧 → DeviceDetector 自动选 OBS Virtual Camera；"
                     "⑥ 本地 Whisper 环境：pip 阿里云镜像过慢失败→腾讯云镜像 1 分钟装好、hf-mirror API 502→resolve 直链下载 464MB 模型；⑦ 首轮 E2E 实录麦克风静音 → 静音护栏判 FAILED（设计生效）→ 改用含中文语音的测试录制 mp4 验证完整链路 DONE；"
@@ -570,7 +578,7 @@ def fill_roles_and_summary():
          "系统分析设计与文档：需求规格与场景定义（20 用例、26 条测试要点、业务规则与固定文案）；系统总体架构与技术选型、包/类契约、媒体与纪要子系统设计；4 轮文档口径对齐、报告统稿与 AI 辅助披露整理。",
          "秦永双 240591021"),
         ("角色C",
-         "系统测试：按 26 条测试要点设计并执行测试（101 个自动化测试、26 条验收断言、真实媒体 E2E、23 张界面截图、数据库/ffprobe/Whisper 证据）；登记缺陷 D-01~D-06；修复后复测回归并输出测试执行记录与缺陷跟踪表。",
+         "系统测试：按 26 条测试要点设计并执行测试（101 个自动化测试、26 条验收断言、真实媒体 E2E、24 张界面截图、数据库/ffprobe/Whisper 证据）；登记缺陷 D-01~D-06；修复后复测回归并输出测试执行记录与缺陷跟踪表。",
          "滕轩 240591024"),
     ]
     for i, (role, work, name) in enumerate(roles):
@@ -590,7 +598,7 @@ def fill_roles_and_summary():
     set_cell(t6.rows[0].cells[1], "张涵 240591023", size=10.5, align="center")
     fill_summary(t6, {
         1: ["负责系统实践与编码落地：完成 124 个源码/资源类的实现与联调（ui 10 页面 + MeetingRoomController、service 4 接口与 4 实现、dao 6 接口 + Jdbc 实现、media 39 类、whisper 6 类、util 14 类等），"
-            "配合数据库建库脚本、运行脚本与 23 张真实界面截图验证；按测试结果完成 D-01~D-04 缺陷修复并复测，最终 mvn test 101/101、26 条测试要点 26/26 通过。"],
+            "配合数据库建库脚本、运行脚本与 24 张真实界面截图验证；按测试结果完成 D-01~D-04 缺陷修复并复测，最终 mvn test 101/101、26 条测试要点 26/26 通过。"],
         2: ["① KeywordExtractor 静态初始化 Set.of 出现重复词「不过」导致类初始化异常（8 个用例报错）——改为去重初始化后复测 8/8；② Multipart 起始边界与断言不一致——统一构建/断言口径；"
             "③ Whisper /health 未校验 loaded=true 会误判模型加载中就绪——改为 200 且 loaded=true；④ 日志格式与断言口径不一致——统一后 4/4；⑤ 本机 Integrated Camera 出黑帧——DeviceDetector 自动探测并选 OBS Virtual Camera；"
             "⑥ 麦克风拾音弱触发静音护栏 FAILED——如实记录并改用含中文语音测试音源验证转写链路；⑦ pip 阿里云镜像过慢/hf-mirror API 502——换腾讯云镜像与直链下载解决。"],
@@ -614,7 +622,7 @@ def fill_roles_and_summary():
     t7 = T_SUM_C
     set_cell(t7.rows[0].cells[1], "滕轩 240591024", size=10.5, align="center")
     fill_summary(t7, {
-        1: ["负责系统测试：依据 26 条测试要点设计并执行测试——101 个 JUnit 自动化测试（18 类）、26 条 TC 验收断言（27 条记录全 PASS）、真实媒体 E2E（FFmpeg 采集/录制 + 本地 Whisper 转写）、23 张界面截图与 10 张数据库/终端证据；"
+        1: ["负责系统测试：依据 26 条测试要点设计并执行测试——101 个 JUnit 自动化测试（18 类）、26 条 TC 验收断言（27 条记录全 PASS）、真实媒体 E2E（FFmpeg 采集/录制 + 本地 Whisper 转写）、24 张界面截图与 10 张数据库/终端证据；"
             "登记产品缺陷 D-01~D-04 与环境/观察项 E-01~E-05、D-05~D-06；修复后复测回归，产出 07_测试用例执行记录.md 与 08_缺陷跟踪.md。"],
         2: ["① 首轮 mvn test 9 个失败：定位为 KeywordExtractor 静态初始化重复词（D-01）与 Multipart 断言口径（D-02）；② 第二轮新增用例又发现 health() 未判 loaded（D-03）与日志格式断言（D-04）；"
             "③ 验收执行器首跑：清理 50 字测试会议触发外键约束（D-06）→ 改为先删子表再删主表；④ 真实麦克风实录静音导致 Whisper suspicious → 护栏 FAILED（D-05），改用含中文语音测试音源验证 DONE 链路；"
