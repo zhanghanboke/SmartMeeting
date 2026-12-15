@@ -1,0 +1,33 @@
+# ---------- 构建产物 ----------
+target/
+lib/
+*.class
+*.iml
+
+# ---------- 本机运行数据（录制/纪要/日志/临时文件，不入库） ----------
+data/
+recordings/
+minutes/
+logs/
+tmp/
+*.mp4
+*.wav
+*.log
+
+# ---------- 本机敏感配置（数据库口令等，只保留 config.properties 模板入库） ----------
+config.local.properties
+
+# ---------- 大型二进制与本地工具链（体积大，不入库；按 README 说明本地准备） ----------
+01_工程源码/SmartMeeting/tools/ffmpeg/
+01_工程源码/SmartMeeting/tools/whisper/.venv/
+01_工程源码/SmartMeeting/tools/whisper/models/
+01_工程源码/SmartMeeting/tools/whisper/__pycache__/
+*.exe
+*.dll
+
+# ---------- IDE ----------
+.idea/
+.vscode/
+.classpath
+.project
+.settings/
