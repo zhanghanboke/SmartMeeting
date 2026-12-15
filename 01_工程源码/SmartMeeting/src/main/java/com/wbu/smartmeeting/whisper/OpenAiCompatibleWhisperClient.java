@@ -95,6 +95,11 @@ public class OpenAiCompatibleWhisperClient implements WhisperClient {
         return model;
     }
 
+    /**
+     * {@code /health} 探测：仅当 HTTP 200 <b>且</b> {@code loaded==true} 才算健康
+     * （与 {@link WhisperProcessManager#health()} 同一判据——本地服务载模型期间返回 200 + loaded=false，不算就绪）。
+     * 任何异常（超时/连接失败/解析失败）都返回 false，不抛异常。
+     */
     @Override
     public boolean health() {
         try {
@@ -102,8 +107,16 @@ public class OpenAiCompatibleWhisperClient implements WhisperClient {
                     .timeout(Duration.ofSeconds(1))
                     .GET()
                     .build();
-            HttpResponse<Void> resp = http.send(req, HttpResponse.BodyHandlers.discarding());
-            return resp.statusCode() == 200;
+            HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (resp.statusCode() != 200) {
+                return false;
+            }
+            String body = resp.body() == null ? "" : resp.body().replace(" ", "");
+            if (body.contains("\"loaded\"")) {
+                return body.contains("\"loaded\":true");
+            }
+            // 响应里没有 loaded 字段（通用 HTTP 健康端点）：按 200 即健康处理
+            return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return false;
@@ -198,6 +211,12 @@ public class OpenAiCompatibleWhisperClient implements WhisperClient {
         }
         String text = root.path("text").asText("").trim();
         if (text.isEmpty()) {
+            throw new BusinessException(ErrorCode.TRANSCRIBE_FAILED, MSG_EMPTY_TEXT);
+        }
+        // 本地服务对静音/低信噪比录音会给出 suspicious=true（模型幻觉复读），此时不得当成有效纪要
+        if (root.path("suspicious").asBoolean(false)) {
+            String warning = root.path("warning").asText("");
+            LOG.warning("转写结果被标记为疑似静音/低信噪比（suspicious=true），拒绝生成纪要：" + warning);
             throw new BusinessException(ErrorCode.TRANSCRIBE_FAILED, MSG_EMPTY_TEXT);
         }
         List<TranscriptionSegment> segments = new ArrayList<>();

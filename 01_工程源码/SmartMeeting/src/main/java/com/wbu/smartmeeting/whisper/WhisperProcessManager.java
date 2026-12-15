@@ -28,7 +28,8 @@ import java.util.logging.Logger;
  * <p>{@link #ensureRunning()} 逻辑：
  * <ol>
  *   <li>{@code /health} 通（1s 超时）→ 直接返回，<b>不重复拉起</b>（含人工用 bat 起的服务）；</li>
- *   <li>不通且 {@code whisper.autoStart=true} → {@code ProcessBuilder(pythonExe, script)}，
+ *   <li>不通且 {@code whisper.autoStart=true} → {@code ProcessBuilder(pythonExe, script)}（解释器见 {@link #resolvePythonExe()}：
+ *       环境变量 {@code WHISPER_PYTHON} &gt; 配置路径 &gt; 自动探测 {@code tools/whisper/.venv} &gt; {@code python}），
  *       工作目录=工程根，注入 {@code HF_ENDPOINT / WHISPER_MODEL / WHISPER_DEVICE / WHISPER_COMPUTE / WHISPER_PORT / WHISPER_MODELS_DIR}；</li>
  *   <li>每 2s 轮询 {@code /health}，最长 120s（CPU 载模型 10~40s）；超时抛
  *       {@code BusinessException(WHISPER_UNAVAILABLE, "无法连接转写服务，请确认本地 Whisper 服务已启动")}；</li>
@@ -93,7 +94,7 @@ public final class WhisperProcessManager {
     }
 
     private static void startProcess() {
-        String pythonExe = Config.get("whisper.pythonExe", "python");
+        String pythonExe = resolvePythonExe();
         String script = Config.get("whisper.script", "tools/whisper/whisper_server.py");
         Path root = FileUtil.storageRoot();
 
@@ -132,6 +133,68 @@ public final class WhisperProcessManager {
         }
     }
 
+    /**
+     * 解析用哪个 Python 解释器拉起本地 Whisper 服务（优先级从高到低）：
+     * <ol>
+     *   <li>环境变量 {@code WHISPER_PYTHON}（显式指定，最高优先）；</li>
+     *   <li>{@code whisper.pythonExe} 配了路径（含相对工程根或绝对路径）且文件存在 → 用该路径；</li>
+     *   <li>配置留空或只写了裸命令（{@code python}/{@code python3}）→ <b>自动探测工程内虚拟环境</b>
+     *       {@code tools/whisper/.venv/Scripts/python.exe}（Windows）/ {@code tools/whisper/.venv/bin/python}（POSIX），
+     *       存在则优先（依赖 faster-whisper 装在这个 venv 里，系统 python 往往没有）；</li>
+     *   <li>以上都不成立 → 回落到配置值（默认 {@code python}）。</li>
+     * </ol>
+     */
+    static String resolvePythonExe() {
+        String env = System.getenv("WHISPER_PYTHON");
+        if (env != null && !env.isBlank()) {
+            LOG.info("使用环境变量 WHISPER_PYTHON 指定的解释器：" + env.trim());
+            return env.trim();
+        }
+        Path root = FileUtil.storageRoot();
+        String configured = Config.get("whisper.pythonExe", "python").trim();
+
+        if (!configured.isEmpty() && !isBareCommand(configured)) {
+            // 配了路径：先按相对工程根解析，再按绝对路径
+            try {
+                Path relative = FileUtil.resolveSafe(root, configured);
+                if (Files.isRegularFile(relative)) {
+                    LOG.info("使用配置的解释器：" + relative);
+                    return relative.toString();
+                }
+            } catch (RuntimeException ignored) {
+                // 不是合法相对路径，继续尝试绝对路径
+            }
+            try {
+                Path absolute = Path.of(configured);
+                if (Files.isRegularFile(absolute)) {
+                    LOG.info("使用配置的解释器：" + absolute);
+                    return absolute.toString();
+                }
+            } catch (RuntimeException ignored) {
+                // 非法路径，落到自动探测
+            }
+            LOG.warning("配置的 whisper.pythonExe 不存在：" + configured + "，尝试自动探测工程内虚拟环境");
+        }
+
+        Path[] candidates = new Path[]{
+                root.resolve("tools/whisper/.venv/Scripts/python.exe"),
+                root.resolve("tools/whisper/.venv/bin/python")};
+        for (Path candidate : candidates) {
+            if (Files.isRegularFile(candidate)) {
+                LOG.info("自动探测到工程内虚拟环境解释器：" + candidate);
+                return candidate.toString();
+            }
+        }
+        String fallback = configured.isEmpty() ? "python" : configured;
+        LOG.info("未找到工程内虚拟环境，使用 PATH 中的解释器：" + fallback);
+        return fallback;
+    }
+
+    /** 是否只是裸命令名（不含路径分隔符/盘符）。 */
+    private static boolean isBareCommand(String command) {
+        return command.indexOf('/') < 0 && command.indexOf('\\') < 0 && command.indexOf(':') < 0;
+    }
+
     /** 进程输出重定向到日志线程（不阻塞、不吞）。 */
     private static void startLogPump(Process proc) {
         Thread t = new Thread(() -> {
@@ -166,7 +229,13 @@ public final class WhisperProcessManager {
         return health();
     }
 
-    /** {@code /health} 探测：1s 超时，任何异常都视为不健康（不抛）。 */
+    /**
+     * {@code /health} 探测：1s 超时，任何异常都视为不健康（不抛）。
+     *
+     * <p>判据与本地服务契约一致：HTTP 200 <b>且</b> {@code loaded=true}（服务启动后会先返回
+     * {@code {"status":"ok","loaded":false}} 再在模型载入完成后转 true；只看 200 会误判为“已就绪”）。
+     * 若响应体里没有 {@code loaded} 字段（例如换成通用 HTTP 健康端点），则按 200 即健康处理。</p>
+     */
     public static boolean health() {
         try {
             HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(800)).build();
@@ -174,8 +243,15 @@ public final class WhisperProcessManager {
                     .timeout(Duration.ofSeconds(1))
                     .GET()
                     .build();
-            HttpResponse<Void> resp = client.send(req, HttpResponse.BodyHandlers.discarding());
-            return resp.statusCode() == 200;
+            HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (resp.statusCode() != 200) {
+                return false;
+            }
+            String body = resp.body() == null ? "" : resp.body().replace(" ", "");
+            if (body.contains("\"loaded\"")) {
+                return body.contains("\"loaded\":true");
+            }
+            return true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return false;
