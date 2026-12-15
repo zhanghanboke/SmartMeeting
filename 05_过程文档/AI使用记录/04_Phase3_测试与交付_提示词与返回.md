@@ -34,5 +34,5 @@
 ## 提示词 3 → 主理人补做部分（devops 被中断的收尾）
 
 - 主理人补写 `05_过程文档/06_运行说明.md`（环境核对 11 项 / 首次部署 7 步 / 演示脚本 12 步含预期与证据编号 / 故障排查 11 条 / 演示前检查清单 / 验收自查表）。
-- 主理人执行：`mvn -o -q clean package -DskipTests` → BUILD SUCCESS（target/SmartMeeting-1.0.0.jar + lib 13 jar）；密钥扫描 `git grep zhanghan0406` 空（E-05 历史重写脱敏后）；主理人产出 `06_提交包/` 打包脚本与最终 zip。
+- 主理人执行：`mvn -o -q clean package -DskipTests` → BUILD SUCCESS（target/SmartMeeting-1.0.0.jar + lib 13 jar）；密钥扫描 `git grep <原口令串·已脱敏>` 空（E-05 历史重写脱敏后）；主理人产出 `06_提交包/` 打包脚本与最终 zip。
 - 主理人完成 §4 报告成稿、AI 披露整理与最终提交。
