@@ -113,94 +113,98 @@ public class ShotApp extends Application {
             if (w != null) shot(w.getScene(), "A09_会议创建成功_9位会议号弹窗.png");
         });
         at(19200, () -> clickDialogBtn("会议创建成功", "进入会议室"));
-        at(21000, () -> {
+        at(29000, () -> {
             Window w = windowByTitle("会议室 · ");
             if (w != null) shot(w.getScene(), "A10_会议室_待开始_主持人视角.png");
         });
-        at(21400, () -> {
+        at(29400, () -> {
             Window w = windowByTitle("会议室 · ");
             if (w != null) {
                 CheckBox cb = checkBox(w.getScene(), "共享屏幕");
                 if (cb != null && !cb.isSelected()) cb.fire();
             }
         });
-        at(22200, () -> {
+        at(30200, () -> {
             Window w = windowByTitle("会议室 · ");
             if (w != null) fireBtn(w.getScene(), "开始会议");
         });
-        at(30000, () -> {
+        at(38000, () -> {
             Window w = windowByTitle("会议室 · ");
             if (w != null) shot(w.getScene(), "A11_会议室_进行中_录制中_屏幕共享与摄像头.png");
         });
-        at(30300, () -> {
+        at(38300, () -> {
             Window w = windowByTitle("会议室 · ");
             if (w != null) fireBtn(w.getScene(), "结束会议");
         });
-        at(45500, () -> {
+        at(53500, () -> {
             Window w = windowByTitle("会议室 · ");
             if (w != null) shot(w.getScene(), "A12_会议室_已结束_录制已保存.png");
         });
-        at(45800, () -> closeRoomWindows());
+        at(53800, () -> closeRoomWindows());
 
         // 已结束（纪要已生成）的只读会议室 + 纪要详情
-        at(46200, () -> currentMain().openRoom(DONE_NO));
-        at(48400, () -> {
+        at(54200, () -> currentMain().openRoom(DONE_NO));
+        at(56400, () -> {
             Window w = windowByTitle("会议室 · " + DONE_NO);
             if (w != null) shot(w.getScene(), "A13_会议室_已结束_纪要已生成_只读.png");
         });
-        at(48700, () -> {
+        at(56700, () -> {
             Window w = windowByTitle("会议室 · " + DONE_NO);
             if (w != null) w.hide();
         });
-        at(49100, () -> currentMain().openMinutesDetail(DONE_NO, "答辩"));
-        at(51200, () -> {
+        at(57100, () -> currentMain().openMinutesDetail(DONE_NO, "答辩"));
+        at(59200, () -> {
             Window w = windowByTitle("会议纪要 · " + DONE_NO);
             if (w != null) shot(w.getScene(), "A14_纪要详情_全文查看.png");
         });
-        at(51500, () -> {
+        at(59500, () -> {
             Window w = windowByTitle("会议纪要 · " + DONE_NO);
             if (w != null) w.hide();
         });
 
         // 纪要查询
-        at(52000, () -> currentMain().navigate(MainView.PAGE_MINUTES));
-        at(53500, () -> {
+        at(60000, () -> currentMain().navigate(MainView.PAGE_MINUTES));
+        at(61500, () -> {
             setByPrompt(main.getScene(), "输入一个或多个关键字", "答辩");
             fireBtn(main.getScene(), "查 询");
         });
-        at(55300, () -> shot(main.getScene(), "A15_纪要查询_关键字命中.png"));
-        at(55600, () -> {
+        at(63300, () -> shot(main.getScene(), "A15_纪要查询_关键字命中.png"));
+        at(63600, () -> {
             setByPrompt(main.getScene(), "输入一个或多个关键字", "量子计算");
             fireBtn(main.getScene(), "查 询");
         });
-        at(57200, () -> shot(main.getScene(), "A16_纪要查询_无结果空状态.png"));
+        at(65200, () -> shot(main.getScene(), "A16_纪要查询_无结果空状态.png"));
 
         // 普通用户（本次新注册账号）充值演示：普通用户 → 三档套餐 → 收银台 → 模拟支付 → 会员生效
-        at(57600, () -> loginAs(regName, regPwd));
-        at(59600, () -> currentMain().navigate(MainView.PAGE_RECHARGE));
-        at(61300, () -> shot(main.getScene(), "A17_会员充值页_普通用户三档套餐.png"));
-        at(61600, () -> fireBtn(main.getScene(), "立即充值（模拟支付）"));
-        at(63200, () -> {
+        at(65600, () -> loginAs(regName, regPwd));
+        at(67600, () -> currentMain().navigate(MainView.PAGE_RECHARGE));
+        at(69300, () -> shot(main.getScene(), "A17_会员充值页_普通用户三档套餐.png"));
+        at(69600, () -> fireBtn(main.getScene(), "立即充值（模拟支付）"));
+        at(71200, () -> {
             Window w = windowByTitle("模拟收银台");
-            if (w != null) shot(w.getScene(), "A18_模拟收银台_弹窗.png");
+            if (w != null) shot(w.getScene(), "A18_模拟收银台_选择支付方式.png");
         });
-        at(63500, () -> clickDialogBtn("模拟收银台", "确认支付"));
-        at(66200, () -> {
-            Window w = windowByTitle("充值成功");
-            if (w != null) shot(w.getScene(), "A19_充值成功_提示弹窗.png");
+        at(71600, () -> clickDialogBtn("模拟收银台", "确认支付"));
+        at(72800, () -> {
+            Window w = windowByTitle("模拟收银台");
+            if (w != null) shot(w.getScene(), "A18b_支付处理中_进度.png");
         });
-        at(66500, () -> dismissWindowByTitle("充值成功"));
-        at(68400, () -> shot(main.getScene(), "A20_充值后_会员生效与最近充值记录.png"));
+        at(75000, () -> {
+            Window w = windowByTitle("模拟收银台");
+            if (w != null) shot(w.getScene(), "A19_支付成功_回执.png");
+        });
+        at(75300, () -> clickDialogBtn("模拟收银台", "完成"));
+        at(77600, () -> shot(main.getScene(), "A20_充值后_会员生效与最近充值记录.png"));
 
         // 个人中心 + 加入会议页
-        at(68900, () -> currentMain().navigate(MainView.PAGE_PROFILE));
-        at(70600, () -> shot(main.getScene(), "A21_个人中心.png"));
-        at(70900, () -> currentMain().navigate(MainView.PAGE_JOIN));
-        at(72400, () -> {
+        at(78100, () -> currentMain().navigate(MainView.PAGE_PROFILE));
+        at(79800, () -> shot(main.getScene(), "A21_个人中心.png"));
+        at(80100, () -> currentMain().navigate(MainView.PAGE_JOIN));
+        at(81600, () -> {
             setByPrompt(main.getScene(), "请输入 9 位数字会议号", DONE_NO);
             shot(main.getScene(), "A22_加入会议页.png");
         });
-        at(73200, () -> finish());
+        at(82400, () -> finish());
 
         for (Object[] s : sched) {
             PauseTransition pt = new PauseTransition(Duration.millis((Long) s[0]));
