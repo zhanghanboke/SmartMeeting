@@ -747,3 +747,20 @@
 }
 .dialog-pane .button:hover { -fx-background-color: linear-gradient(to right, #4FC6FA 0%, #4F8FF8 100%); }
 .dialog-pane .header-panel { -fx-background-color: transparent; }
+
+/* ---------------- V3.1 收银台演示分支选择 & 会议室时长下拉 ---------------- */
+.cashier-demo, .duration-combo {
+    -fx-background-color: #F7FBFF;
+    -fx-background-radius: 10;
+    -fx-border-color: #D5E6F7;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 0 4 0 4;
+    -fx-pref-height: 30;
+    -fx-min-height: 30;
+    -fx-font-size: 12px;
+}
+.cashier-demo:focused, .duration-combo:focused { -fx-border-color: #38BDF8; }
+.cashier-demo .list-cell, .duration-combo .list-cell { -fx-text-fill: #164E7A; -fx-font-size: 12px; -fx-padding: 0 2 0 4; -fx-background-color: transparent; }
+.cashier-demo .arrow-button, .duration-combo .arrow-button { -fx-background-color: transparent; }
+.cashier-demo .arrow, .duration-combo .arrow { -fx-background-color: #6B96BD; }

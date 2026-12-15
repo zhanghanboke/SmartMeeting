@@ -59,6 +59,11 @@ public final class MeetingRoomView extends BorderPane {
     private final ComboBox<String> micBox = new ComboBox<>();
     private final Button refreshDevicesButton = UiCommon.secondaryButton("刷新");
     private boolean updatingDevices;
+    /** 会议时长选择（分钟，仅主持人在待开始状态可调；开始后用其作为倒计时总时长）。 */
+    private final ComboBox<Integer> durationBox = new ComboBox<>();
+    private boolean updatingDuration;
+    private Consumer<Integer> onDurationChanged = m -> {
+    };
     private Consumer<String> onCameraDeviceChanged = s -> {
     };
     private Consumer<String> onMicDeviceChanged = s -> {
@@ -185,11 +190,25 @@ public final class MeetingRoomView extends BorderPane {
         Label titleKey = UiCommon.label("会议主题", "kv-key");
         Label hostKey = UiCommon.label("主 持 人", "kv-key");
         Label roleKey = UiCommon.label("我的身份", "kv-key");
+        durationBox.getStyleClass().add("duration-combo");
+        durationBox.setPrefWidth(104);
+        durationBox.setPromptText("时长");
+        durationBox.setOnAction(e -> {
+            if (!updatingDuration && durationBox.getValue() != null) {
+                onDurationChanged.accept(durationBox.getValue());
+            }
+        });
+        Label durKey = UiCommon.label("会议时长", "kv-key");
+        durKey.setMinWidth(48);
+        HBox durRow = new HBox(8, durKey, UiCommon.hSpacer(), durationBox, UiCommon.label("分钟", "kv-key"));
+        durRow.setAlignment(Pos.CENTER_LEFT);
+
         VBox infoPanel = new VBox(6,
                 noRow,
                 new HBox(8, titleKey, titleValue),
                 new HBox(8, hostKey, hostValue),
-                new HBox(8, roleKey, roleValue));
+                new HBox(8, roleKey, roleValue),
+                durRow);
         infoPanel.getStyleClass().add("room-panel");
         titleValue.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(titleValue, Priority.ALWAYS);
@@ -461,6 +480,8 @@ public final class MeetingRoomView extends BorderPane {
         cameraBox.setDisable(lock || cameraBox.getItems().isEmpty());
         micBox.setDisable(lock || micBox.getItems().isEmpty());
         refreshDevicesButton.setDisable(lock);
+        // 会议时长：仅主持人 & 待开始（SCHEDULED）时可调
+        durationBox.setDisable(busy || ended || !isHost || status != MeetingStatus.SCHEDULED || durationBox.getItems().isEmpty());
     }
 
     // ------------------------------------------------------------ 画面 / 成员 / 录制 / 纪要
@@ -526,6 +547,25 @@ public final class MeetingRoomView extends BorderPane {
             updatingDevices = false;
         }
         refreshControls();
+    }
+
+    /** 会议时长候选（分钟）与当前值；仅主持人待开始可调，开始/结束/非主持人自动禁用。 */
+    public void setDurationOptions(List<Integer> options, int currentMinutes) {
+        updatingDuration = true;
+        try {
+            durationBox.getItems().setAll(options == null ? List.of() : options);
+            if (durationBox.getItems().contains(currentMinutes)) {
+                durationBox.setValue(currentMinutes);
+            }
+        } finally {
+            updatingDuration = false;
+        }
+        refreshControls();
+    }
+
+    public void setOnDurationChanged(Consumer<Integer> handler) {
+        this.onDurationChanged = handler == null ? m -> {
+        } : handler;
     }
 
     public void setOnCameraDeviceChanged(Consumer<String> handler) {

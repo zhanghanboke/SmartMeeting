@@ -274,7 +274,7 @@ public final class RechargeView extends BorderPane implements PageView {
             return;
         }
         if (!out.paid()) {
-            FxUtil.infoAlert("支付未完成", out.message() == null ? "支付未完成，本次未产生订单" : out.message());
+            // 支付失败 / 超时原因已在收银台内展示（未扣款、无会员变更），此处不再重复弹窗
             return;
         }
         onRechargeSuccess(out.order(), type);

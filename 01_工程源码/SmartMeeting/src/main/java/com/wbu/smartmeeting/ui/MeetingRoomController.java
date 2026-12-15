@@ -129,6 +129,7 @@ public final class MeetingRoomController implements MediaListener {
         view.setOnCameraDeviceChanged(this::switchCameraDevice);
         view.setOnMicDeviceChanged(this::switchMicDevice);
         view.setOnRefreshDevices(this::refreshDevices);
+        view.setOnDurationChanged(this::onDurationChanged);
     }
 
     // ============================================================ 生命周期
@@ -224,6 +225,7 @@ public final class MeetingRoomController implements MediaListener {
         view.setHostName(this.hostName);
         view.setStatus(m.getStatus() == null ? MeetingStatus.SCHEDULED : m.getStatus());
         applyDeviceOptions(this.deviceInfo);
+        applyDurationOptions();
 
         if (m.getStatus() == MeetingStatus.ENDED) {
             ended = true;
@@ -1066,14 +1068,50 @@ public final class MeetingRoomController implements MediaListener {
         view.setCountdown(false, null, false);
     }
 
-    /** 会议倒计时总时长（秒）：config meeting.countdown.seconds，默认 3600（60 分钟）。 */
-    private long countdownTotalSeconds() {
+    /** 会前在会议室「会议时长」下拉选择的倒计时总秒数（仅当次会话有效；-1 表示用配置默认）。 */
+    private volatile long countdownTotalOverride = -1L;
+
+    /** 配置默认的会议倒计时时长（秒）：meeting.countdown.seconds，默认 3600（60 分钟）。 */
+    private long defaultCountdownSeconds() {
         int def = 3600;
         try {
             def = com.wbu.smartmeeting.util.Config.getInt("meeting.countdown.seconds", 3600);
         } catch (RuntimeException ignored) {
         }
         return Math.max(60L, def);
+    }
+
+    /** 会议倒计时总时长（秒）：优先取会前用户所选，否则配置默认。 */
+    private long countdownTotalSeconds() {
+        long over = countdownTotalOverride;
+        return over >= 60L ? over : defaultCountdownSeconds();
+    }
+
+    /** FX 线程：初始化「会议时长」下拉候选（15/30/45/60/90/120 分钟 + 配置默认）与当前值。 */
+    private void applyDurationOptions() {
+        int defMin = (int) Math.max(1, Math.round(defaultCountdownSeconds() / 60.0));
+        java.util.List<Integer> opts = new java.util.ArrayList<>(java.util.List.of(15, 30, 45, 60, 90, 120));
+        if (!opts.contains(defMin)) {
+            opts.add(defMin);
+            java.util.Collections.sort(opts);
+        }
+        long over = countdownTotalOverride;
+        int cur = over >= 60L ? (int) Math.max(1, Math.round(over / 60.0)) : defMin;
+        view.setDurationOptions(opts, cur);
+    }
+
+    /** 会前调整会议时长（仅主持人待开始可调）：即时生效于之后开始的倒计时。 */
+    private void onDurationChanged(Integer minutes) {
+        if (closed || minutes == null || minutes <= 0 || !isHost) {
+            return;
+        }
+        MeetingStatus cur = view.currentStatus();
+        if (cur != null && cur != MeetingStatus.SCHEDULED) {
+            return;
+        }
+        this.countdownTotalOverride = minutes * 60L;
+        view.setHint("会议时长已设为 " + minutes + " 分钟（开始会议后按此倒计时）", false);
+        LOG.info("会议倒计时时长设置为 " + minutes + " 分钟（meetingNo=" + meetingNo + "）");
     }
 
     private long countdownRemainSeconds() {

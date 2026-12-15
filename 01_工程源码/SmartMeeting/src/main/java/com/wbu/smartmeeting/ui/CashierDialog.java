@@ -13,6 +13,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.ScrollPane;
@@ -88,6 +89,11 @@ public final class CashierDialog {
         private final StackPane root = new StackPane();
         private final ToggleGroup payGroup = new ToggleGroup();
         private final Label countdownLabel = UiCommon.label("", "cashier-countdown");
+        /** 答辩演示用：正常流程 / 模拟支付失败 / 模拟支付超时（仅演示异常状态，不落单不扣款）。 */
+        private final ComboBox<String> demoBox = new ComboBox<>();
+        private static final String DEMO_NORMAL = "正常支付（默认）";
+        private static final String DEMO_FAIL = "演示：模拟支付失败";
+        private static final String DEMO_TIMEOUT = "演示：模拟支付超时";
 
         private String payMethod = "ALIPAY_SIM";
         private int remainSec = PAY_TIMEOUT_SECONDS;
@@ -167,6 +173,22 @@ public final class CashierDialog {
             HBox.setHgrow(alipayBtn, Priority.ALWAYS);
             HBox.setHgrow(wechatBtn, Priority.ALWAYS);
 
+            // 演示分支选择（答辩演示用：正常 / 模拟失败 / 模拟超时）
+            if (demoBox.getItems().isEmpty()) {
+                demoBox.getItems().setAll(DEMO_NORMAL, DEMO_FAIL, DEMO_TIMEOUT);
+                demoBox.getStyleClass().add("cashier-demo");
+                demoBox.setMinWidth(190);
+                demoBox.setPrefWidth(190);
+                demoBox.setMaxWidth(190);
+            }
+            demoBox.setValue(DEMO_NORMAL);
+            Label demoKey = UiCommon.label("演示分支", "kv-key");
+            demoKey.setMinWidth(56);
+            HBox demoRow = new HBox(8, demoKey, demoBox);
+            demoRow.setAlignment(Pos.CENTER_LEFT);
+            Label demoHint = UiCommon.wrapLabel("答辩演示用：选择后本次支付走对应异常分支（不落单、不扣款，可点「重新支付」回到正常流程）", "text-hint");
+            demoHint.setMaxWidth(Double.MAX_VALUE);
+
             Label hint = UiCommon.wrapLabel("本收银台为模拟支付（不接入真实支付宝 / 微信），不会产生真实扣款；"
                     + "确认支付后将依次展示「支付处理中 → 支付结果回执」。支付有效时间 15:00，超时订单自动失效。", "text-hint");
             hint.setMaxWidth(Double.MAX_VALUE);
@@ -183,12 +205,12 @@ public final class CashierDialog {
             confirm.setDefaultButton(true);
             confirm.setGraphic(Icons.icon("lock", 14, "#FFFFFF"));
             confirm.setGraphicTextGap(7);
-            confirm.setOnAction(e -> startPay());
+            confirm.setOnAction(e -> startPay(demoBox.getValue()));
             HBox buttons = new HBox(10, UiCommon.hSpacer(), cancel, confirm);
             buttons.setAlignment(Pos.CENTER_RIGHT);
 
-            VBox pane = new VBox(14, header, bill,
-                    UiCommon.h3("选择支付方式"), payCards, hint, buttons);
+            VBox pane = new VBox(12, header, bill,
+                    UiCommon.h3("选择支付方式"), payCards, hint, demoRow, demoHint, buttons);
             pane.setAlignment(Pos.TOP_LEFT);
             root.getChildren().setAll(pane);
         }
@@ -278,11 +300,12 @@ public final class CashierDialog {
 
         // -------------------------------------------------------- 状态：支付处理中
 
-        private void startPay() {
+        private void startPay(String demoMode) {
             if (state != State.CHOOSE) {
                 return;
             }
             state = State.PROCESSING;
+            final String demo = demoMode == null ? DEMO_NORMAL : demoMode;
             stopTimer();
 
             ProgressIndicator spinner = new ProgressIndicator();
@@ -326,7 +349,7 @@ public final class CashierDialog {
                         stepLabel.setText("第 2/3 步 · 正在请求 " + payMethodLabel(payMethod) + " 完成付款…");
                     }),
                     new KeyFrame(Duration.millis(900), e -> stepLabel.setText("第 3/3 步 · 等待支付结果确认（请勿关闭窗口）…")),
-                    new KeyFrame(Duration.millis(1450), e -> callPay(payMethod)));
+                    new KeyFrame(Duration.millis(1450), e -> callPay(payMethod, demo)));
             tl.play();
         }
 
@@ -340,7 +363,24 @@ public final class CashierDialog {
             return row;
         }
 
-        private void callPay(String method) {
+        private void callPay(String method, String demoMode) {
+            // 答辩演示异常分支：处理进度走完后直接进入「支付失败 / 支付超时」，不调用充值事务、不落单不扣款
+            if (DEMO_FAIL.equals(demoMode)) {
+                Platform.runLater(() -> {
+                    if (stage.isShowing()) {
+                        showFailedPane("支付失败：支付渠道返回失败（演示：余额不足），本次未扣款、未产生订单。", false);
+                    }
+                });
+                return;
+            }
+            if (DEMO_TIMEOUT.equals(demoMode)) {
+                Platform.runLater(() -> {
+                    if (stage.isShowing()) {
+                        showFailedPane("支付超时：支付渠道在 15 分钟内未返回支付结果（演示：模拟超时），本次未扣款、未产生订单。", true);
+                    }
+                });
+                return;
+            }
             final MemberType t = type;
             Thread worker = new Thread(() -> {
                 try {
