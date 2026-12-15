@@ -125,6 +125,10 @@ public final class MeetingRoomController implements MediaListener {
                 onMinutesFailed(e.errorMsg());
             }
         };
+        // 本机设备选择回调（会议室右侧「本机设备」）
+        view.setOnCameraDeviceChanged(this::switchCameraDevice);
+        view.setOnMicDeviceChanged(this::switchMicDevice);
+        view.setOnRefreshDevices(this::refreshDevices);
     }
 
     // ============================================================ 生命周期
@@ -219,6 +223,7 @@ public final class MeetingRoomController implements MediaListener {
         view.setRole(isHost);
         view.setHostName(this.hostName);
         view.setStatus(m.getStatus() == null ? MeetingStatus.SCHEDULED : m.getStatus());
+        applyDeviceOptions(this.deviceInfo);
 
         if (m.getStatus() == MeetingStatus.ENDED) {
             ended = true;
@@ -756,6 +761,111 @@ public final class MeetingRoomController implements MediaListener {
         });
     }
 
+    // ============================================================ 本机设备选择（摄像头 / 麦克风 手动切换）
+
+    /** FX 线程：把 deviceInfo 的候选列表与当前选中项同步到会议室右侧「本机设备」面板。 */
+    private void applyDeviceOptions(MediaDeviceInfo di) {
+        if (closed || di == null) {
+            return;
+        }
+        view.setDeviceChoices(di.cameraNames(), di.cameraName(), di.micNames(), di.micName());
+    }
+
+    private void switchCameraDevice(String name) {
+        if (closed || name == null || name.isBlank()) {
+            return;
+        }
+        MediaDeviceInfo old = this.deviceInfo;
+        if (name.equals(old.cameraName())) {
+            return;
+        }
+        MediaDeviceInfo next = new MediaDeviceInfo(name, old.micName(), true, old.micUsable(),
+                old.cameraNames(), old.micNames());
+        applyDeviceChange("摄像头", old, next, "已切换摄像头：" + name);
+    }
+
+    private void switchMicDevice(String name) {
+        if (closed || name == null || name.isBlank()) {
+            return;
+        }
+        MediaDeviceInfo old = this.deviceInfo;
+        if (name.equals(old.micName())) {
+            return;
+        }
+        MediaDeviceInfo next = new MediaDeviceInfo(old.cameraName(), name, old.cameraUsable(), true,
+                old.cameraNames(), old.micNames());
+        applyDeviceChange("麦克风", old, next, "已切换麦克风：" + name);
+    }
+
+    /** 后台：更新采集设备的 deviceInfo；当前正在采集的那一路会停旧进程并按新设备重启。 */
+    private void applyDeviceChange(String label, MediaDeviceInfo old, MediaDeviceInfo next, String okMsg) {
+        if (closed) {
+            return;
+        }
+        this.deviceInfo = next;
+        CaptureManager cm = this.captureManager;
+        if (cm == null) {
+            return;
+        }
+        UiCommon.runAsync("切换" + label, () -> {
+            cm.updateDeviceInfo(next);
+            return cm.state();
+        }, actual -> {
+            if (closed) {
+                return;
+            }
+            this.localDesired = actual.copy();
+            view.setLocalMedia(actual.isScreen(), actual.isCamera(), actual.isMic());
+            updatePlaceholders();
+            view.setHint(okMsg, false);
+            LOG.info("设备切换成功：" + okMsg);
+        }, err -> {
+            if (closed) {
+                return;
+            }
+            this.deviceInfo = old;
+            applyDeviceOptions(old);
+            view.setHint("切换" + label + "失败：" + UiCommon.errorText(err), true);
+            LOG.warning("设备切换失败：" + UiCommon.errorText(err));
+        });
+    }
+
+    /** 重新探测本机摄像头 / 麦克风候选列表（后台 ffmpeg -list_devices），保留仍可用的当前选择。 */
+    private void refreshDevices() {
+        if (closed) {
+            return;
+        }
+        UiCommon.runAsync("刷新设备", DeviceDetector::detect, di -> {
+            if (closed || di == null) {
+                return;
+            }
+            MediaDeviceInfo old = this.deviceInfo;
+            String cam = old.cameraName() != null && di.cameraNames().contains(old.cameraName())
+                    ? old.cameraName() : di.cameraName();
+            String mic = old.micName() != null && di.micNames().contains(old.micName())
+                    ? old.micName() : di.micName();
+            MediaDeviceInfo merged = new MediaDeviceInfo(cam, mic,
+                    cam != null && !cam.isBlank(), mic != null && !mic.isBlank(),
+                    di.cameraNames(), di.micNames());
+            boolean changed = !java.util.Objects.equals(cam, old.cameraName())
+                    || !java.util.Objects.equals(mic, old.micName());
+            this.deviceInfo = merged;
+            try {
+                if (changed && captureManager != null) {
+                    captureManager.updateDeviceInfo(merged);
+                }
+            } catch (RuntimeException e) {
+                LOG.log(Level.WARNING, "刷新设备后重启采集失败：" + e.getMessage(), e);
+            }
+            applyDeviceOptions(merged);
+            view.setHint("设备列表已刷新：摄像头 " + di.cameraNames().size() + " 个，麦克风 " + di.micNames().size() + " 个", false);
+        }, err -> {
+            if (!closed) {
+                view.setHint("刷新设备失败：" + UiCommon.errorText(err), true);
+            }
+        });
+    }
+
     // ============================================================ 内部刷新逻辑
 
     private void handleCaptureNotice(String message) {
@@ -929,6 +1039,7 @@ public final class MeetingRoomController implements MediaListener {
     private void startTicker() {
         if (ticker != null) {
             view.setRecording(true, elapsedText());
+            view.setCountdown(true, countdownText(), countdownWarn());
             return;
         }
         ticker = new Timeline(new KeyFrame(Duration.seconds(1), e -> {
@@ -937,11 +1048,13 @@ public final class MeetingRoomController implements MediaListener {
             }
             if (view.currentStatus() == MeetingStatus.ONGOING) {
                 view.setRecording(true, elapsedText());
+                view.setCountdown(true, countdownText(), countdownWarn());
             }
         }));
         ticker.setCycleCount(Animation.INDEFINITE);
         ticker.play();
         view.setRecording(true, elapsedText());
+        view.setCountdown(true, countdownText(), countdownWarn());
     }
 
     private void stopTicker() {
@@ -950,6 +1063,35 @@ public final class MeetingRoomController implements MediaListener {
             ticker = null;
         }
         view.setRecording(false, null);
+        view.setCountdown(false, null, false);
+    }
+
+    /** 会议倒计时总时长（秒）：config meeting.countdown.seconds，默认 3600（60 分钟）。 */
+    private long countdownTotalSeconds() {
+        int def = 3600;
+        try {
+            def = com.wbu.smartmeeting.util.Config.getInt("meeting.countdown.seconds", 3600);
+        } catch (RuntimeException ignored) {
+        }
+        return Math.max(60L, def);
+    }
+
+    private long countdownRemainSeconds() {
+        LocalDateTime base = timerBase;
+        long elapsed = base == null ? 0L : Math.max(0L, java.time.Duration.between(base, LocalDateTime.now()).getSeconds());
+        return countdownTotalSeconds() - elapsed;
+    }
+
+    private String countdownText() {
+        long remain = countdownRemainSeconds();
+        if (remain >= 0) {
+            return "会议倒计时 " + UiCommon.formatDuration(remain);
+        }
+        return "会议已超时 " + UiCommon.formatDuration(-remain);
+    }
+
+    private boolean countdownWarn() {
+        return countdownRemainSeconds() <= 300L;
     }
 
     private String elapsedText() {

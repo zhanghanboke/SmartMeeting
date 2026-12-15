@@ -9,6 +9,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -24,6 +25,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * 会议室页（View，只搭控件；逻辑全部在 {@link MeetingRoomController}）。
@@ -49,6 +51,20 @@ public final class MeetingRoomView extends BorderPane {
     private final Label titleLabel = UiCommon.label("加载中…", "text-h2");
     private final Label statusBadge = UiCommon.badge("待开始", "amber");
     private final Label hintLabel = UiCommon.wrapLabel("", "room-hint");
+    /** 会议倒计时（动态效果：剩余时间倒计时，<=5 分钟高亮）。 */
+    private final Label countdownLabel = UiCommon.label("", "countdown-chip");
+
+    // 本机设备选择（摄像头 / 麦克风 下拉 + 刷新）
+    private final ComboBox<String> cameraBox = new ComboBox<>();
+    private final ComboBox<String> micBox = new ComboBox<>();
+    private final Button refreshDevicesButton = UiCommon.secondaryButton("刷新");
+    private boolean updatingDevices;
+    private Consumer<String> onCameraDeviceChanged = s -> {
+    };
+    private Consumer<String> onMicDeviceChanged = s -> {
+    };
+    private Runnable onRefreshDevices = () -> {
+    };
 
     // 右侧
     private final Label meetingNoLabel = UiCommon.label("", "meeting-no-big");
@@ -91,6 +107,8 @@ public final class MeetingRoomView extends BorderPane {
         startButton.setGraphicTextGap(7);
         endButton.setGraphicTextGap(7);
         leaveButton.setGraphicTextGap(7);
+        countdownLabel.setVisible(false);
+        countdownLabel.setManaged(false);
         meetingNoLabel.setText(this.meetingNo);
         setTop(buildTop());
         setCenter(buildCenter());
@@ -112,7 +130,7 @@ public final class MeetingRoomView extends BorderPane {
     private HBox buildTop() {
         hintLabel.setMaxWidth(560);
         hintLabel.setAlignment(Pos.CENTER_RIGHT);
-        HBox bar = new HBox(12, titleLabel, statusBadge, UiCommon.hSpacer(), hintLabel);
+        HBox bar = new HBox(12, titleLabel, statusBadge, countdownLabel, UiCommon.hSpacer(), hintLabel);
         bar.getStyleClass().add("room-topbar");
         bar.setAlignment(Pos.CENTER_LEFT);
         return bar;
@@ -209,7 +227,33 @@ public final class MeetingRoomView extends BorderPane {
         VBox minutesPanel = new VBox(8, UiCommon.label("会议纪要", "room-panel-title"), minutesBanner, minutesButtons);
         minutesPanel.getStyleClass().add("room-panel");
 
-        VBox side = new VBox(10, infoPanel, memberPanel, minutesPanel);
+        // 本机设备选择：摄像头 / 麦克风 下拉 + 刷新（配合底部胶囊开关手动启停）
+        refreshDevicesButton.getStyleClass().add("device-refresh");
+        refreshDevicesButton.setOnAction(e -> onRefreshDevices.run());
+        cameraBox.getStyleClass().add("device-combo");
+        micBox.getStyleClass().add("device-combo");
+        cameraBox.setMaxWidth(Double.MAX_VALUE);
+        micBox.setMaxWidth(Double.MAX_VALUE);
+        cameraBox.setPromptText("未检测到摄像头");
+        micBox.setPromptText("未检测到麦克风");
+        cameraBox.setOnAction(e -> {
+            if (!updatingDevices && cameraBox.getValue() != null) {
+                onCameraDeviceChanged.accept(cameraBox.getValue());
+            }
+        });
+        micBox.setOnAction(e -> {
+            if (!updatingDevices && micBox.getValue() != null) {
+                onMicDeviceChanged.accept(micBox.getValue());
+            }
+        });
+        HBox devHead = new HBox(8, UiCommon.label("本机设备", "room-panel-title"), UiCommon.hSpacer(), refreshDevicesButton);
+        devHead.setAlignment(Pos.CENTER_LEFT);
+        VBox devicePanel = new VBox(8, devHead,
+                deviceRow("摄像头", cameraBox), deviceRow("麦克风", micBox),
+                UiCommon.wrapLabel("底部胶囊手动开关，此处可切换具体设备。", "text-hint"));
+        devicePanel.getStyleClass().add("room-panel");
+
+        VBox side = new VBox(10, infoPanel, devicePanel, memberPanel, minutesPanel);
         side.setPrefWidth(306);
         side.setMinWidth(306);
         side.setMaxWidth(306);
@@ -238,6 +282,15 @@ public final class MeetingRoomView extends BorderPane {
         Label d = UiCommon.label("●", on ? "dot-on" : "dot-off");
         d.setTooltip(new Tooltip(tip + (on ? "：已开启" : "：未开启")));
         return d;
+    }
+
+    private HBox deviceRow(String label, ComboBox<String> box) {
+        Label key = UiCommon.label(label, "kv-key");
+        key.setMinWidth(48);
+        HBox.setHgrow(box, Priority.ALWAYS);
+        HBox row = new HBox(8, key, box);
+        row.setAlignment(Pos.CENTER_LEFT);
+        return row;
     }
 
     // ------------------------------------------------------------ 布局：底栏
@@ -403,6 +456,11 @@ public final class MeetingRoomView extends BorderPane {
         cameraCheck.setDisable(busy || ended);
         micCheck.setDisable(busy || ended);
         leaveButton.setDisable(busy);
+        // 本机设备选择：会议结束后锁定；无候选时禁用
+        boolean lock = busy || ended;
+        cameraBox.setDisable(lock || cameraBox.getItems().isEmpty());
+        micBox.setDisable(lock || micBox.getItems().isEmpty());
+        refreshDevicesButton.setDisable(lock);
     }
 
     // ------------------------------------------------------------ 画面 / 成员 / 录制 / 纪要
@@ -444,6 +502,56 @@ public final class MeetingRoomView extends BorderPane {
     public void setMembers(List<MemberView> list) {
         members.setAll(list == null ? List.of() : list);
         membersTitle.setText("参会人（" + members.size() + "）");
+    }
+
+    /** 刷新本机设备候选（摄像头/麦克风下拉）与当前选中项（不触发切换回调）。 */
+    public void setDeviceChoices(List<String> cameras, String currentCamera, List<String> mics, String currentMic) {
+        updatingDevices = true;
+        try {
+            List<String> cams = cameras == null ? List.of() : cameras;
+            List<String> ms = mics == null ? List.of() : mics;
+            cameraBox.getItems().setAll(cams);
+            if (currentCamera != null && cams.contains(currentCamera)) {
+                cameraBox.setValue(currentCamera);
+            } else if (currentCamera != null) {
+                cameraBox.setValue(null);
+            }
+            micBox.getItems().setAll(ms);
+            if (currentMic != null && ms.contains(currentMic)) {
+                micBox.setValue(currentMic);
+            } else if (currentMic != null) {
+                micBox.setValue(null);
+            }
+        } finally {
+            updatingDevices = false;
+        }
+        refreshControls();
+    }
+
+    public void setOnCameraDeviceChanged(Consumer<String> handler) {
+        this.onCameraDeviceChanged = handler == null ? s -> {
+        } : handler;
+    }
+
+    public void setOnMicDeviceChanged(Consumer<String> handler) {
+        this.onMicDeviceChanged = handler == null ? s -> {
+        } : handler;
+    }
+
+    public void setOnRefreshDevices(Runnable handler) {
+        this.onRefreshDevices = handler == null ? () -> {
+        } : handler;
+    }
+
+    /** 会议倒计时（JavaFX 动态效果）：visible=false 隐藏；warn=true 显示警示色（剩余 <=5 分钟 / 已超时）。 */
+    public void setCountdown(boolean visible, String text, boolean warn) {
+        countdownLabel.setVisible(visible);
+        countdownLabel.setManaged(visible);
+        if (visible) {
+            countdownLabel.setText(text == null ? "" : text);
+            countdownLabel.getStyleClass().removeAll("countdown-chip", "countdown-warn");
+            countdownLabel.getStyleClass().add(warn ? "countdown-warn" : "countdown-chip");
+        }
     }
 
     /** 本地设备开关回显（不触发 onAction）。 */
@@ -506,6 +614,7 @@ public final class MeetingRoomView extends BorderPane {
         cameraPlaceholder.setManaged(true);
         setLocalMedia(false, false, false);
         setRecording(false, null);
+        setCountdown(false, null, false);
         refreshControls();
     }
 

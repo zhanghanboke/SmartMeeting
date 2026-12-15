@@ -298,16 +298,18 @@ public class MinutesServiceImpl implements MinutesService {
             LOG.log(Level.WARNING, "纪要生成失败：meetingNo=" + no + " -> " + reason, t);
             return fail(no, meeting, reason);
         } finally {
-            if (wav != null && !FileUtil.deleteQuietly(wav)) {
-                LOG.fine("临时 wav 删除失败（不影响结果）：" + wav);
+            // 语音文件持久化保留（recordings/meeting_{会议号}.wav），不再删除
+            if (wav != null) {
+                LOG.fine("语音文件保留：" + wav.getFileName());
             }
         }
     }
 
-    /** 用 ffmpeg 从 mp4 抽 16k 单声道 wav（等 120s，超时强杀）。失败抛 BusinessException("音频抽取失败")。 */
+    /** 用 ffmpeg 从 mp4 抽 16k 单声道 wav（等 120s，超时强杀）并持久化到 recordings/meeting_{会议号}.wav（语音文件）。失败抛 BusinessException("音频抽取失败")。 */
     private Path extractAudio(Meeting meeting, Path mp4) {
         String ffmpeg = Config.get("ffmpeg.path", "ffmpeg");
-        Path wav = FileUtil.tmpDir().resolve("meeting_" + meeting.getMeetingNo() + "_" + System.currentTimeMillis() + ".wav");
+        // 语音文件：与录制 mp4 同目录持久化（可独立回放 / 重新转写；由 ffmpeg 生成）
+        Path wav = FileUtil.recordingsDir().resolve("meeting_" + meeting.getMeetingNo() + ".wav");
         List<String> command = List.of(ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
                 "-i", mp4.toString(), "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav.toString());
         ProcessBuilder pb = new ProcessBuilder(command);

@@ -147,6 +147,75 @@ public class CaptureManager {
         sink.publishMediaState(wantScreen, wantCamera, wantMic);
     }
 
+    /**
+     * 切换具体设备（会议室右侧「本机设备」下拉）：更新 {@link #deviceInfo}；若该路正在采集，则停止旧 FFmpeg 进程并按新设备
+     * 重启；未开启的那一路只更新记录，等下次打开时直接使用新设备。
+     */
+    public synchronized void updateDeviceInfo(MediaDeviceInfo info) {
+        if (info == null) {
+            return;
+        }
+        MediaDeviceInfo old = this.deviceInfo;
+        this.deviceInfo = info;
+        boolean stateChanged = false;
+
+        if (!java.util.Objects.equals(old.cameraName(), info.cameraName()) && cameraCapture != null) {
+            cameraCapture.stop();
+            cameraCapture = null;
+            if (state.isCamera()) {
+                if (info.cameraUsable() && info.cameraName() != null && !info.cameraName().isBlank()) {
+                    CameraCapture cc = new CameraCapture(info.cameraName(), cameraWidth);
+                    cc.setListener(new MediaCaptureListener() {
+                        @Override
+                        public void onJpegFrame(byte[] jpeg) {
+                            sink.sendCameraFrame(jpeg);
+                        }
+
+                        @Override
+                        public void onCaptureFailed(String deviceName, String message) {
+                            handleFailure(1, deviceName, message);
+                        }
+                    });
+                    cameraCapture = cc;
+                    cc.start();
+                } else {
+                    state.setCamera(false);
+                    stateChanged = true;
+                }
+            }
+        }
+
+        if (!java.util.Objects.equals(old.micName(), info.micName()) && micCapture != null) {
+            micCapture.stop();
+            micCapture = null;
+            if (state.isMic()) {
+                if (info.micUsable() && info.micName() != null && !info.micName().isBlank()) {
+                    MicCapture mc = new MicCapture(info.micName());
+                    mc.setListener(new MediaCaptureListener() {
+                        @Override
+                        public void onPcmFrame(byte[] pcm) {
+                            sink.sendAudioFrame(pcm);
+                        }
+
+                        @Override
+                        public void onCaptureFailed(String deviceName, String message) {
+                            handleFailure(2, deviceName, message);
+                        }
+                    });
+                    micCapture = mc;
+                    mc.start();
+                } else {
+                    state.setMic(false);
+                    stateChanged = true;
+                }
+            }
+        }
+
+        if (stateChanged) {
+            sink.publishMediaState(state.isScreen(), state.isCamera(), state.isMic());
+        }
+    }
+
     /** 三路全停（离开会议室 / 会议结束 / 关窗）。 */
     public synchronized void stopAll() {
         if (screenCapture != null) {
