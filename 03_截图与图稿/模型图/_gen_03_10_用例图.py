@@ -99,7 +99,7 @@ def hits(x1, y1, x2, y2, e, shrink=3):
     return False
 
 
-def link(c, repo, fig, a, b, label=None, dash=(6, 4), color=LINK_C, width=1.3,
+def link(c, repo, fig, a, b, label=None, dash=None, color=LINK_C, width=1.3,
          label_pos=0.5, label_dy=-13, size=11.5):
     """a: ('actor', x, y) 或 'UC-xx'；b: 'UC-xx'。虚线仅用于 include/extend。"""
     tgt = repo[b]
@@ -139,6 +139,7 @@ def link_uc(c, repo, fig, a, b, label=None, dash=(6, 4), color=LINK_C, width=1.3
         if hits(ax, ay, px, py, e):
             print("  [LINE-CROSS] %s: %s -> %s 穿过 %s" % (fig, a, b, k))
     c.line(ax, ay, px, py, color=color, width=width, dash=dash)
+    c.arrowhead(ax, ay, px, py, color, 9, open_=True)
     if label:
         mx = ax + (px - ax) * label_pos
         my = ay + (py - ay) * label_pos + label_dy
@@ -184,11 +185,11 @@ def fig_overview():
     ]
     # 组框
     group(c, 194, 132, 654, 154, "① 会议注册模块", "ui")
-    group(c, 194, 304, 654, 274, "③ 会议用户会员功能", "service")
-    group(c, 194, 596, 654, 394, "② 会议模块", "media")
-    group(c, 862, 132, 654, 274, "① 登录模块", "app")
-    group(c, 862, 424, 654, 274, "④ 会议纪要模块", "whisper")
-    group(c, 862, 716, 654, 274, "⑤ 会议纪要查询", "dao")
+    group(c, 194, 304, 654, 274, "④ 会议用户会员功能", "service")
+    group(c, 194, 596, 654, 394, "③ 会议模块", "media")
+    group(c, 862, 132, 654, 274, "② 登录模块", "app")
+    group(c, 862, 424, 654, 274, "⑤ 会议纪要模块", "whisper")
+    group(c, 862, 716, 654, 274, "⑥ 会议纪要查询", "dao")
 
     S = 12.5
     # 注册（2）row1: cy=224 ; x1=358 x2=684
@@ -221,8 +222,8 @@ def fig_overview():
     # 参与者
     a1 = actor(c, 96, 140, "普通用户")
     a2 = actor(c, 96, 380, "会员用户")
-    a3 = actor(c, 96, 760, "会议主持人")
-    a4 = actor(c, 96, 880, "参会者")
+    a3 = actor(c, 96, 745, "会议主持人")
+    a4 = actor(c, 96, 895, "参会者")
 
     link(c, repo, fig, a1, "UC-01")
     link(c, repo, fig, a2, "UC-06")
@@ -250,7 +251,7 @@ def fig_register():
     link_uc(c, repo, fig, "UC-01", "IN-1", "«include»", label_pos=0.5, label_dy=-2)
     link_uc(c, repo, fig, "UC-02", "UC-01", "«extend»", label_pos=0.5, label_dy=-15)
     link_uc(c, repo, fig, "EX-1", "UC-02", "«extend»", label_pos=0.5, label_dy=0)
-    note(c, 240, 620, 1090, 170, [
+    note(c, 240, 620, 1090, 128, [
         "前置条件：数据库可连接；会员名称 4~20 位、字母开头且全库唯一；密码 8~20 位含字母与数字；联系方式为 11 位手机号；两次密码一致",
         "后置条件（成功）：t_user 新增 1 行 —— user_type='NORMAL'、member_start_time/member_end_time 为 NULL、create_time=当前时间；提示“注册成功，请使用会员名称登录”",
         "异常分支：会员名称重复 →“该会员名称已被注册，请更换”；字段格式错 → 对应字段下方红色提示；数据库不可用 →“注册失败，请稍后重试”；异常均不落库",
@@ -279,6 +280,13 @@ def fig_login():
     link_uc(c, repo, fig, "UC-03", "IN-1", "«include»", label_pos=0.55, label_dy=-4)
     link_uc(c, repo, fig, "UC-04", "IN-1", "«include»", label_pos=0.5, label_dy=0)
     link_uc(c, repo, fig, "EX-1", "UC-05", "«extend»", label_pos=0.5, label_dy=0)
+    note(c, 790, 590, 560, 190, [
+        "失败文案：账号或密码错误（不区分“账号不存在”",
+        "与“密码错误”，防账号枚举，测试按同一文案断言）",
+        "到期提示：您的会员已于 {到期时间} 到期，续费后可创建会议",
+        "空输入：请输入会员名称和密码",
+        "数据库异常：系统繁忙，请检查数据库连接后重试",
+    ], title="提示文案口径（固定，供测试断言）", size=11.5)
     c.save(os.path.join(HERE, fig + ".png"))
 
 
@@ -293,20 +301,20 @@ def fig_recharge():
     repo = {}
     uc(c, repo, "UC-06", 450, 190, 170, 58, ["UC-06", "套餐选择与模拟支付"], "service", 13)
     uc(c, repo, "UC-07", 830, 190, 170, 58, ["UC-07", "未到期续费顺延"], "service", 13)
-    uc(c, repo, "UC-08", 1215, 190, 170, 58, ["UC-08", "到期后重新起算"], "service", 13)
-    uc(c, repo, "EX-1", 450, 420, 195, 54, ["«extend»", "取消支付（不落单、不改数据）"], "note", 12.5)
-    uc(c, repo, "IN-1", 870, 420, 190, 54, ["«include»", "计算会员有效期"], "note", 13)
-    uc(c, repo, "IN-2", 1245, 420, 185, 54, ["«include»", "写订单 + 更新 t_user（事务）"], "note", 12.5)
+    uc(c, repo, "UC-08", 1210, 190, 170, 58, ["UC-08", "到期后重新起算"], "service", 13)
+    uc(c, repo, "EX-1", 450, 430, 185, 52, ["«extend»", "取消支付（不落单、不改数据）"], "note", 12.5)
+    uc(c, repo, "IN-1", 830, 430, 180, 54, ["«include»", "计算会员有效期"], "note", 13)
+    uc(c, repo, "IN-2", 1240, 430, 175, 54, ["«include»", "写订单 + 更新 t_user（事务）"], "note", 12.5)
     a = actor(c, 104, 240, "用户")
     link(c, repo, fig, a, "UC-06", color="#5A6B7A")
     link_uc(c, repo, fig, "EX-1", "UC-06", "«extend»", label_pos=0.5, label_dy=0)
-    link_uc(c, repo, fig, "UC-06", "IN-1", "«include»", label_pos=0.5, label_dy=-10)
+    link_uc(c, repo, fig, "UC-06", "IN-1", "«include»", label_pos=0.55, label_dy=-12)
     link_uc(c, repo, fig, "UC-07", "IN-1")
     link_uc(c, repo, fig, "UC-08", "IN-1")
-    link_uc(c, repo, fig, "UC-06", "IN-2", "«include»", label_pos=0.5, label_dy=-12)
-    note(c, 220, 560, 720, 230, [
+    link_uc(c, repo, fig, "UC-06", "IN-2", "«include»", label_pos=0.42, label_dy=-12)
+    note(c, 220, 560, 720, 152, [
         "前置条件：已登录（普通用户或会员均可充值）；套餐卡片单选，支付方式二选一",
-        "后置条件：t_recharge_order 新增 1 行（order_no=SM+14 位+4 位随机，pay_status='PAID'，",
+        "后置条件：t_recharge_order 新增 1 行（order_no = SM + 14 位 + 4 位随机，pay_status='PAID'，",
         "   记 before_end_time / after_start_time / after_end_time / pay_time）；t_user.user_type='VIP'",
         "顺延（UC-07）：after_end_time = before_end_time + D，member_start_time 不变",
         "重算（UC-08）：after_start_time = pay_time，after_end_time = pay_time + D（D=30/90/120）",
@@ -327,8 +335,8 @@ def fig_meeting():
     uc(c, repo, "UC-09", 540, 175, 170, 54, ["UC-09", "创建会议"], "media", 13)
     uc(c, repo, "UC-11", 540, 380, 185, 54, ["UC-11", "开始会议并自动录制"], "media", 13)
     uc(c, repo, "UC-12", 540, 585, 195, 54, ["UC-12", "结束会议并自动保存文件"], "media", 13)
-    uc(c, repo, "IN-1", 1020, 320, 200, 56, ["«include»", "FFmpeg 采集屏幕 / 摄像头 / 麦克风"], "note", 12.5)
-    uc(c, repo, "IN-2", 1020, 555, 215, 56, ["«include»", "FFmpeg 录制（画中画 + 混音）", "落盘 mp4"], "note", 12.5)
+    uc(c, repo, "IN-1", 1050, 320, 205, 56, ["«include»", "FFmpeg 采集屏幕 / 摄像头 / 麦克风"], "note", 12.5)
+    uc(c, repo, "IN-2", 1050, 555, 220, 56, ["«include»", "FFmpeg 录制（画中画 + 混音）", "落盘 mp4"], "note", 12.5)
     uc(c, repo, "UC-10", 560, 715, 175, 52, ["UC-10", "按会议号加入"], "media", 13)
     uc(c, repo, "UC-13", 1100, 800, 195, 54, ["UC-13", "非主持人操作被拒"], "media", 12.5)
     a1 = actor(c, 120, 290, "会议主持人")
@@ -340,7 +348,7 @@ def fig_meeting():
     link(c, repo, fig, a2, "UC-13", color="#5A6B7A")
     link_uc(c, repo, fig, "UC-11", "IN-1", "«include»", label_pos=0.5, label_dy=-10)
     link_uc(c, repo, fig, "UC-11", "IN-2", "«include»", label_pos=0.5, label_dy=-10)
-    link_uc(c, repo, fig, "UC-12", "IN-2", "«include»", label_pos=0.5, label_dy=-12)
+    link_uc(c, repo, fig, "UC-12", "IN-2", "«include»", label_pos=0.45, label_dy=-14)
     note(c, 250, 878, 1250, 70, [
         "前置条件：主持人=会议创建者；SCHEDULED 才可开始、ONGOING 才可结束，且摄像头与屏幕共享至少开其一   ｜   后置条件：ending→status='ENDED'、",
         "recording_path=recordings/meeting_{会议号}.mp4、recording_status='SAVED'、duration_sec / recording_size 已回填   ｜   权限：非主持人按钮禁用 + 业务层二次校验",
@@ -360,9 +368,9 @@ def fig_minutes():
     uc(c, repo, "UC-14", 520, 175, 190, 54, ["UC-14", "会议结束自动生成纪要"], "whisper", 13)
     uc(c, repo, "UC-15", 520, 400, 185, 54, ["UC-15", "转写失败与重新生成"], "whisper", 13)
     uc(c, repo, "UC-16", 520, 620, 200, 54, ["UC-16", "查看纪要文件与入库内容"], "whisper", 13)
-    uc(c, repo, "IN-1", 920, 290, 185, 52, ["«include»", "ffmpeg 抽 16kHz 单声道 wav"], "note", 12.5)
-    uc(c, repo, "IN-2", 920, 520, 215, 54, ["«include»", "POST /v1/audio/transcriptions"], "note", 12.5)
-    uc(c, repo, "EX-1", 920, 760, 180, 52, ["«extend»", "重新生成（retry）"], "note", 12.5)
+    uc(c, repo, "IN-1", 975, 290, 185, 52, ["«include»", "ffmpeg 抽 16kHz 单声道 wav"], "note", 12.5)
+    uc(c, repo, "IN-2", 975, 520, 215, 54, ["«include»", "POST /v1/audio/transcriptions"], "note", 12.5)
+    uc(c, repo, "EX-1", 975, 760, 180, 52, ["«extend»", "重新生成（retry）"], "note", 12.5)
     a1 = actor(c, 120, 280, "会议主持人")
     a2 = actor(c, 1330, 520, "本地 Whisper 服务")
     link(c, repo, fig, a1, "UC-14", color="#5A6B7A")
@@ -370,8 +378,8 @@ def fig_minutes():
     link(c, repo, fig, a1, "UC-16", color="#5A6B7A")
     link(c, repo, fig, a2, "IN-2", color="#5A6B7A")
     link_uc(c, repo, fig, "UC-14", "IN-1", "«include»", label_pos=0.5, label_dy=-10)
-    link_uc(c, repo, fig, "UC-14", "IN-2", "«include»", label_pos=0.55, label_dy=-4)
-    link_uc(c, repo, fig, "UC-15", "IN-2", "«include»", label_pos=0.5, label_dy=-10)
+    link_uc(c, repo, fig, "UC-14", "IN-2", "«include»", label_pos=0.5, label_dy=-12)
+    link_uc(c, repo, fig, "UC-15", "IN-2", "«include»", label_pos=0.45, label_dy=-12)
     link_uc(c, repo, fig, "EX-1", "UC-15", "«extend»", label_pos=0.5, label_dy=4)
     note(c, 250, 812, 960, 76, [
         "生成中（t_minutes.status='PENDING'）按钮禁用；失败 → status='FAILED' + error_msg，" ,
@@ -400,7 +408,7 @@ def fig_query():
     link(c, repo, fig, a, "UC-17", color="#5A6B7A")
     link(c, repo, fig, a, "UC-18", color="#5A6B7A")
     link(c, repo, fig, a, "UC-19", color="#5A6B7A")
-    link_elbow(c, repo, fig, a, [(236, 336), (236, 770)], "UC-20", color="#5A6B7A")
+    link_elbow(c, repo, fig, a, [(150, 424), (150, 770)], "UC-20", color="#5A6B7A")
     link_uc(c, repo, fig, "UC-17", "IN-1", "«include»", label_pos=0.5, label_dy=-2)
     link_uc(c, repo, fig, "UC-17", "IN-2", "«include»", label_pos=0.5, label_dy=-10)
     link_uc(c, repo, fig, "EX-1", "UC-17", "«extend»", label_pos=0.5, label_dy=4)
