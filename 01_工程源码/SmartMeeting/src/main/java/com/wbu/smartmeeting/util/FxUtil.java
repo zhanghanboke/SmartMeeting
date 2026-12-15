@@ -110,10 +110,38 @@ public final class FxUtil {
                     javafx.scene.control.ButtonType.OK, javafx.scene.control.ButtonType.CANCEL);
             alert.setTitle(title);
             alert.setHeaderText(null);
+            applyAlertIcon(alert);
             return alert.showAndWait().filter(b -> b == javafx.scene.control.ButtonType.OK).isPresent();
         } catch (Throwable t) {
             LOG.log(Level.WARNING, "确认框展示失败：" + t.getMessage(), t);
             return false;
+        }
+    }
+
+    /** 给标准 Alert 设置校徽图标并加载统一主题（保持与主界面一致的视觉）。 */
+    private static void applyAlertIcon(javafx.scene.control.Alert alert) {
+        try {
+            java.net.URL imgUrl = FxUtil.class.getResource("/ui/wbu_logo.png");
+            java.net.URL cssUrl = FxUtil.class.getResource("/ui/smartmeeting.css");
+            final javafx.scene.image.Image img = imgUrl == null ? null : new javafx.scene.image.Image(imgUrl.toExternalForm(), false);
+            final String css = cssUrl == null ? "" : cssUrl.toExternalForm();
+            alert.setOnShowing(e -> {
+                try {
+                    if (!css.isBlank()) {
+                        alert.getDialogPane().getStylesheets().add(css);
+                    }
+                    if (img != null && alert.getDialogPane().getScene() != null
+                            && alert.getDialogPane().getScene().getWindow() instanceof javafx.stage.Stage st) {
+                        if (!st.getIcons().contains(img)) {
+                            st.getIcons().add(img);
+                        }
+                    }
+                } catch (Throwable ignored) {
+                    // 视觉增强失败不影响弹窗
+                }
+            });
+        } catch (Throwable ignored) {
+            // 视觉增强失败不影响弹窗
         }
     }
 
@@ -130,6 +158,7 @@ public final class FxUtil {
                     javafx.scene.control.ButtonType.OK);
             alert.setTitle(title);
             alert.setHeaderText(null);
+            applyAlertIcon(alert);
             alert.showAndWait();
             return true;
         } catch (Throwable t) {

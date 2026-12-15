@@ -43,7 +43,11 @@ public final class LoginView extends BorderPane {
     public LoginView(boolean initialDbOk) {
         getStyleClass().add("login-root");
         setLeft(buildBrandPane());
-        setCenter(buildFormPane());
+        // 现代化版式：深色极光渐变背景 + 左侧品牌 + 右侧悬浮白色玻璃卡片表单
+        StackPane formWrap = new StackPane(buildFormPane());
+        formWrap.getStyleClass().add("form-wrap");
+        formWrap.setPadding(new Insets(26, 46, 26, 22));
+        setCenter(formWrap);
         setBottom(buildStatusBar());
 
         // 初始状态（AppContext.init() 的结果），随后异步再探一次保证准确
@@ -61,14 +65,15 @@ public final class LoginView extends BorderPane {
     // ------------------------------------------------------------ 左侧品牌区
 
     private VBox buildBrandPane() {
-        StackPane mark = new StackPane(UiCommon.label("SM", "brand-mark"));
-        mark.setMinSize(42, 42);
-        mark.setPrefSize(42, 42);
-        mark.setMaxSize(42, 42);
+        StackPane mark = new StackPane(Brand.logo(46));
+        mark.getStyleClass().add("brand-logo-badge");
+        mark.setMinSize(56, 56);
+        mark.setPrefSize(56, 56);
+        mark.setMaxSize(56, 56);
 
-        Label brand = UiCommon.label("SmartMeeting", "brand-title");
-        VBox titleBox = new VBox(2, brand, UiCommon.label("智能会议系统", "brand-desc"));
-        HBox logoRow = new HBox(12, mark, titleBox);
+        Label brand = UiCommon.label(Brand.NAME_ZH, "brand-title");
+        VBox titleBox = new VBox(1, brand, UiCommon.label(Brand.TAGLINE, "brand-desc"));
+        HBox logoRow = new HBox(13, mark, titleBox);
         logoRow.setAlignment(Pos.CENTER_LEFT);
 
         Label hero = UiCommon.wrapLabel("开会、录制、转写、检索\n一站式智能会议台", "brand-sub");
@@ -85,14 +90,16 @@ public final class LoginView extends BorderPane {
         Region spacer = UiCommon.vSpacer();
         Label foot = UiCommon.wrapLabel("武汉商学院《面向对象程序设计》期末综合实训\n24 软件工程（1）班", "brand-foot");
 
-        VBox pane = new VBox(14, logoRow, hero, desc1, desc2, desc3, desc4, chips, spacer, foot);
+        Label eyebrow = UiCommon.label("WUHAN BUSINESS UNIVERSITY  ·  SMART MEETING", "brand-eyebrow");
+        VBox pane = new VBox(12, logoRow, eyebrow, hero, desc1, desc2, desc3, desc4, chips, spacer, foot);
         pane.getStyleClass().add("brand-pane");
-        pane.setPrefWidth(342);
-        pane.setMinWidth(342);
-        pane.setPadding(new Insets(34, 32, 30, 32));
-        // 让 hero 与 logo 之间留白
-        VBox.setMargin(hero, new Insets(26, 0, 4, 0));
-        VBox.setMargin(chips, new Insets(8, 0, 0, 0));
+        pane.setPrefWidth(486);
+        pane.setMinWidth(486);
+        pane.setPadding(new Insets(40, 34, 28, 54));
+        // 现代排版：校徽+品牌 → 英文眉题 → 大标题 → 卖点 → 技术徽章 → 校名落款
+        VBox.setMargin(eyebrow, new Insets(24, 0, -8, 0));
+        VBox.setMargin(hero, new Insets(4, 0, 6, 0));
+        VBox.setMargin(chips, new Insets(10, 0, 0, 0));
         return pane;
     }
 
@@ -110,6 +117,8 @@ public final class LoginView extends BorderPane {
 
         loginButton.setMaxWidth(Double.MAX_VALUE);
         loginButton.setDefaultButton(true);
+        loginButton.setGraphic(Icons.icon("login", 15, "#FFFFFF"));
+        loginButton.setGraphicTextGap(8);
         loginButton.setOnAction(e -> doLogin());
         nameField.setOnAction(e -> passwordInput.requestFocusInput());
         passwordInput.setOnSubmit(this::doLogin);
@@ -128,7 +137,7 @@ public final class LoginView extends BorderPane {
 
         VBox form = new VBox(10, title, sub, new Region(), nameBox, pwdBox, errorLabel, loginButton, registerRow, tip);
         form.getStyleClass().add("form-pane");
-        form.setPadding(new Insets(26, 56, 26, 56));
+        form.setPadding(new Insets(32, 42, 30, 42));
         form.setAlignment(Pos.CENTER_LEFT);
         VBox.setMargin(sub, new Insets(-6, 0, 10, 0));
         form.setMaxWidth(560);

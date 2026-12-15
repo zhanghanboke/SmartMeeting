@@ -796,12 +796,12 @@ public final class MeetingRoomController implements MediaListener {
                         : "未开启屏幕共享：勾选底部「共享屏幕」");
             }
             view.setCameraPlaceholder(st.isCamera()
-                    ? "摄像头已开启（本端不回显；其他参会人可见）"
+                    ? "摄像头已开启 · 本端不回显"
                     : "摄像头未开启");
         } else {
             view.setScreenPlaceholder(ongoing ? "等待主持人共享屏幕…" : "会议开始后可看到主持人共享的屏幕");
             view.setCameraPlaceholder(st.isCamera()
-                    ? "摄像头已开启（本端不回显；其他参会人可见）"
+                    ? "摄像头已开启 · 本端不回显"
                     : "摄像头未开启");
         }
     }
@@ -890,7 +890,7 @@ public final class MeetingRoomController implements MediaListener {
         if (m == null) {
             view.setMinutesBanner(endedNow
                     ? "该会议暂无纪要记录（可能录制文件异常未触发生成）"
-                    : "会议结束后将自动生成会议纪要（本地 Whisper 转写）", "info");
+                    : "会议结束后自动生成纪要（本地 Whisper）", "info");
             view.setOpenMinutesVisible(false);
             view.setRegenerateEnabled(false);
             return;

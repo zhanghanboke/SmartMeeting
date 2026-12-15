@@ -85,6 +85,12 @@ public final class MeetingRoomView extends BorderPane {
         this.main = main;
         this.meetingNo = meetingNo == null ? "" : meetingNo;
         getStyleClass().add("room-root");
+        startButton.setGraphic(Icons.icon("play", 13, "#FFFFFF"));
+        endButton.setGraphic(Icons.icon("stop", 11, "#FFFFFF"));
+        leaveButton.setGraphic(Icons.icon("logout", 13, "#475569"));
+        startButton.setGraphicTextGap(7);
+        endButton.setGraphicTextGap(7);
+        leaveButton.setGraphicTextGap(7);
         meetingNoLabel.setText(this.meetingNo);
         setTop(buildTop());
         setCenter(buildCenter());
@@ -254,11 +260,12 @@ public final class MeetingRoomView extends BorderPane {
 
         roleHintLabel.setMaxWidth(Double.MAX_VALUE);
         roleHintLabel.setPadding(new Insets(0, 18, 8, 18));
-        roleHintLabel.setStyle("-fx-background-color: #FFFFFF;");
+        roleHintLabel.setStyle("-fx-background-color: transparent;");
         roleHintLabel.setVisible(false);
         roleHintLabel.setManaged(false);
 
         VBox wrap = new VBox(0, row, roleHintLabel);
+        wrap.getStyleClass().add("room-bottom-wrap");
         return wrap;
     }
 

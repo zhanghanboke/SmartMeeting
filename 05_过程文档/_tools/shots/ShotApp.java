@@ -34,6 +34,9 @@ public class ShotApp extends Application {
     Path outDir;
     final List<Object[]> sched = new ArrayList<>();
     static final String DONE_NO = "297706542"; // 已生成纪要的会议（TC-19 语音场）
+    /** 每次运行使用新的注册演示账号（避免与历史运行重名；同时用于充值时演示「普通用户」） */
+    final String regName = "wangfang" + (10 + (int) (Math.random() * 89));
+    final String regPwd = "Wf123456";
 
     void at(long ms, Runnable r) {
         sched.add(new Object[]{ms, r});
@@ -68,9 +71,9 @@ public class ShotApp extends Application {
         at(3500, () -> ViewNavigator.get().showRegister());
         at(4700, () -> {
             Scene sc = main.getScene();
-            setByPrompt(sc, "4~20 位", "wangfang03");
-            setByPrompt(sc, "8~20 位", "Wf123456");
-            setByPrompt(sc, "请再次输入密码", "Wf123456");
+            setByPrompt(sc, "4~20 位", regName);
+            setByPrompt(sc, "8~20 位", regPwd);
+            setByPrompt(sc, "请再次输入密码", regPwd);
             setByPrompt(sc, "请输入 11 位手机号", "13800001234");
         });
         at(4900, () -> shot(main.getScene(), "A03_注册页_完整字段.png"));
@@ -172,8 +175,8 @@ public class ShotApp extends Application {
         });
         at(57200, () -> shot(main.getScene(), "A16_纪要查询_无结果空状态.png"));
 
-        // 普通用户 qanorm 充值演示
-        at(57600, () -> loginAs("qanorm", "Norm1234"));
+        // 普通用户（本次新注册账号）充值演示：普通用户 → 三档套餐 → 收银台 → 模拟支付 → 会员生效
+        at(57600, () -> loginAs(regName, regPwd));
         at(59600, () -> currentMain().navigate(MainView.PAGE_RECHARGE));
         at(61300, () -> shot(main.getScene(), "A17_会员充值页_普通用户三档套餐.png"));
         at(61600, () -> fireBtn(main.getScene(), "立即充值（模拟支付）"));

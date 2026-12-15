@@ -21,10 +21,10 @@ public final class ViewNavigator {
     private static final Logger LOG = AppLogger.getLogger(ViewNavigator.class);
     private static final ViewNavigator INSTANCE = new ViewNavigator();
 
-    private static final double LOGIN_W = 900;
-    private static final double LOGIN_H = 592;
-    private static final double REG_W = 960;
-    private static final double REG_H = 648;
+    private static final double LOGIN_W = 1180;
+    private static final double LOGIN_H = 730;
+    private static final double REG_W = 1020;
+    private static final double REG_H = 700;
     private static final double MAIN_W = 1220;
     private static final double MAIN_H = 780;
 
@@ -44,13 +44,14 @@ public final class ViewNavigator {
     /** 启动（SmartMeetingApp.start 调用一次）：建 Scene、挂样式表、显示登录页。 */
     public void start(Stage primaryStage, boolean dbOk, MediaServerBootstrap.Info info) {
         this.stage = primaryStage;
+        Brand.applyIcon(primaryStage);
         this.initialDbOk = dbOk;
         this.mediaInfo = info;
         LoginView login = buildLogin(SessionContext.get().getPrefillMemberName());
         this.scene = new Scene(login, LOGIN_W, LOGIN_H);
         UiCommon.applyStyles(scene);
         stage.setScene(scene);
-        stage.setTitle("SmartMeeting 智能会议系统");
+        stage.setTitle(Brand.TITLE);
         stage.setMinWidth(840);
         stage.setMinHeight(560);
         stage.setWidth(LOGIN_W);
@@ -84,7 +85,7 @@ public final class ViewNavigator {
         }
         LoginView view = buildLogin(prefillMemberName);
         swapRoot(view, LOGIN_W, LOGIN_H, 840, 560);
-        stage.setTitle("SmartMeeting 智能会议系统");
+        stage.setTitle(Brand.TITLE);
     }
 
     /** 打开注册页。 */
@@ -96,7 +97,7 @@ public final class ViewNavigator {
             showLogin(name);
         });
         swapRoot(view, REG_W, REG_H, 900, 600);
-        stage.setTitle("SmartMeeting 智能会议系统 - 注册");
+        stage.setTitle(Brand.TITLE + " · 注册");
     }
 
     // ------------------------------------------------------------ 主界面
@@ -108,7 +109,7 @@ public final class ViewNavigator {
         }
         mainView = new MainView(this);
         swapRoot(mainView, MAIN_W, MAIN_H, 1080, 680);
-        stage.setTitle("SmartMeeting 智能会议系统 - " + SessionContext.get().memberName());
+        stage.setTitle(Brand.TITLE + " · " + SessionContext.get().memberName());
         mainView.onShown();
         if (result != null && result.expired()) {
             LOG.info("会员到期降级登录：" + result.user());

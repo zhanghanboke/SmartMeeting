@@ -40,3 +40,4 @@ config.local.properties
 05_过程文档/_tc_rows.json
 05_过程文档/_tools/**/out/
 **/__pycache__/
+05_过程文档/_tools/shots/*.log

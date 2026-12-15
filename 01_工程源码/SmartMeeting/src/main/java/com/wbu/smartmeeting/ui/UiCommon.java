@@ -330,6 +330,7 @@ public final class UiCommon {
      */
     public static String showModalDialog(Window owner, String title, Node content, double width, String... buttonSpecs) {
         Stage stage = new Stage();
+        Brand.applyIcon(stage);
         if (owner != null) {
             stage.initOwner(owner);
         }

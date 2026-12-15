@@ -132,7 +132,15 @@ public final class RechargeView extends BorderPane implements PageView {
         Label days = UiCommon.label("有效期 " + type.getDays() + " 天", "package-days");
         Label price = UiCommon.label("¥" + type.getAmount().toPlainString(), "package-price");
         Label descLabel = UiCommon.wrapLabel(desc, "package-desc");
-        VBox box = new VBox(6, name, days, price, descLabel);
+        VBox box;
+        if (type == MemberType.QUARTER) {
+            Label rec = UiCommon.label("推荐", "package-rec");
+            HBox head = new HBox(8, name, UiCommon.hSpacer(), rec);
+            head.setAlignment(Pos.CENTER_LEFT);
+            box = new VBox(6, head, days, price, descLabel);
+        } else {
+            box = new VBox(6, name, days, price, descLabel);
+        }
         box.setAlignment(Pos.TOP_LEFT);
 
         ToggleButton btn = new ToggleButton();

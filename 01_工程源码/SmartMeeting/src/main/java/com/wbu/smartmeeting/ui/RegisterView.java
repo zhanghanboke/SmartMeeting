@@ -50,7 +50,7 @@ public final class RegisterView extends BorderPane {
     };
 
     public RegisterView() {
-        getStyleClass().add("login-root");
+        getStyleClass().add("register-root");
         setTop(buildHeader());
         setCenter(buildBody());
         setBottom(buildFooter());
@@ -78,7 +78,7 @@ public final class RegisterView extends BorderPane {
         VBox box = new VBox(6, title, sub);
         HBox header = new HBox(16, backButton, box);
         header.setAlignment(Pos.CENTER_LEFT);
-        header.setPadding(new Insets(22, 40, 10, 30));
+        header.setPadding(new Insets(16, 40, 6, 30));
         return header;
     }
 
@@ -88,7 +88,7 @@ public final class RegisterView extends BorderPane {
         confirmInput.setMaxWidth(Double.MAX_VALUE);
         contactField.setMaxWidth(Double.MAX_VALUE);
 
-        VBox form = new VBox(10,
+        VBox form = new VBox(8,
                 fieldRow("会员名称 *", nameField, "4~20 位，字母开头，仅含字母、数字、下划线；会员名称即登录账号"),
                 fieldRow("密码 *", pwdInput, "8~20 位，需同时包含字母和数字，不含空格"),
                 fieldRow("确认密码 *", confirmInput, "需与上方密码一致"),
@@ -110,7 +110,7 @@ public final class RegisterView extends BorderPane {
 
         HBox body = new HBox(26, form, readonly);
         body.setAlignment(Pos.TOP_LEFT);
-        body.setPadding(new Insets(8, 40, 6, 30));
+        body.setPadding(new Insets(4, 40, 4, 30));
         return body;
     }
 
@@ -122,12 +122,12 @@ public final class RegisterView extends BorderPane {
         resetButton.setOnAction(e -> resetForm());
         HBox footer = new HBox(12, registerButton, resetButton);
         footer.setAlignment(Pos.CENTER_LEFT);
-        footer.setPadding(new Insets(6, 40, 22, 30));
+        footer.setPadding(new Insets(4, 40, 16, 30));
         return footer;
     }
 
     private VBox fieldRow(String labelText, javafx.scene.Node input, String hintText) {
-        VBox box = new VBox(5, UiCommon.fieldLabel(labelText), input);
+        VBox box = new VBox(4, UiCommon.fieldLabel(labelText), input);
         if (hintText != null && !hintText.isBlank()) {
             box.getChildren().add(UiCommon.label(hintText, "text-hint"));
         }

@@ -125,13 +125,14 @@ public final class MainView extends BorderPane {
     // ------------------------------------------------------------ 侧栏
 
     private VBox buildSidebar() {
-        Label mark = UiCommon.label("SM", "sidebar-mark");
-        mark.setMinSize(38, 38);
-        mark.setPrefSize(38, 38);
-        mark.setMaxSize(38, 38);
-        VBox brandBox = new VBox(1, UiCommon.label("SmartMeeting", "sidebar-title"),
-                UiCommon.label("智能会议系统", "sidebar-sub"));
-        HBox brandRow = new HBox(10, mark, brandBox);
+        StackPane mark = new StackPane(Brand.logo(34));
+        mark.getStyleClass().add("sidebar-logo");
+        mark.setMinSize(42, 42);
+        mark.setPrefSize(42, 42);
+        mark.setMaxSize(42, 42);
+        VBox brandBox = new VBox(1, UiCommon.label(Brand.NAME_ZH, "sidebar-title"),
+                UiCommon.label("WBU MEET · 智能会议", "sidebar-sub"));
+        HBox brandRow = new HBox(11, mark, brandBox);
         brandRow.setAlignment(Pos.CENTER_LEFT);
 
         VBox userInfo = new VBox(4, sideName, sideTag);
@@ -140,15 +141,17 @@ public final class MainView extends BorderPane {
         userCard.getStyleClass().add("user-card");
         userCard.setAlignment(Pos.CENTER_LEFT);
 
-        VBox nav = new VBox(4,
-                navButton(PAGE_MEETINGS, "我的会议"),
-                navButton(PAGE_CREATE, "创建会议"),
-                navButton(PAGE_JOIN, "加入会议"),
-                navButton(PAGE_RECHARGE, "会员充值"),
-                navButton(PAGE_MINUTES, "纪要查询"),
-                navButton(PAGE_PROFILE, "个人中心"));
+        VBox nav = new VBox(5,
+                navButton(PAGE_MEETINGS, "我的会议", "calendar"),
+                navButton(PAGE_CREATE, "创建会议", "plus"),
+                navButton(PAGE_JOIN, "加入会议", "login"),
+                navButton(PAGE_RECHARGE, "会员充值", "wallet"),
+                navButton(PAGE_MINUTES, "纪要查询", "search"),
+                navButton(PAGE_PROFILE, "个人中心", "person"));
 
         Button logout = UiCommon.button("退出登录", "logout-button");
+        logout.setGraphic(Icons.iconCss("logout", 15, "logout-icon"));
+        logout.setGraphicTextGap(8);
         logout.setMaxWidth(Double.MAX_VALUE);
         logout.setFocusTraversable(false);
         logout.setOnAction(e -> {
@@ -165,8 +168,10 @@ public final class MainView extends BorderPane {
         return side;
     }
 
-    private ToggleButton navButton(String key, String text) {
+    private ToggleButton navButton(String key, String text, String icon) {
         ToggleButton b = new ToggleButton(text);
+        b.setGraphic(Icons.iconCss(icon, 17, "nav-icon"));
+        b.setGraphicTextGap(11);
         b.getStyleClass().add("nav-item");
         b.setToggleGroup(navGroup);
         b.setMaxWidth(Double.MAX_VALUE);
@@ -236,6 +241,12 @@ public final class MainView extends BorderPane {
         }
         pageTitle.setText(page.title());
         content.getChildren().setAll(node);
+        // 页面切换轻盈淡入（现代化过渡）
+        node.setOpacity(0);
+        javafx.animation.FadeTransition ft = new javafx.animation.FadeTransition(javafx.util.Duration.millis(200), node);
+        ft.setFromValue(0);
+        ft.setToValue(1);
+        ft.play();
         refreshUserHeader();
         refreshUserAsync();
         try {
@@ -312,6 +323,7 @@ public final class MainView extends BorderPane {
         try {
             MeetingRoomView view = new MeetingRoomView(this, meetingNo);
             Stage stage = new Stage();
+            Brand.applyIcon(stage);
             Window owner = UiCommon.windowOf(this);
             if (owner != null) {
                 stage.initOwner(owner);
@@ -335,6 +347,7 @@ public final class MainView extends BorderPane {
         try {
             MinutesDetailView view = new MinutesDetailView(this, meetingNo, keyword);
             Stage stage = new Stage();
+            Brand.applyIcon(stage);
             Window owner = UiCommon.windowOf(this);
             if (owner != null) {
                 stage.initOwner(owner);
