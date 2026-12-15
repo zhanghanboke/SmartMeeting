@@ -53,7 +53,7 @@ def insert_par(par, text="", size=10.5, bold=False, indent=False, align=None,
     elif align == "left":
         np.alignment = WD_ALIGN_PARAGRAPH.LEFT
     if text:
-        r = np.add_run(text)
+        r = np.add_run(str(text).replace("`", ""))
         set_run_font(r, font, size, bold, color)
     return np
 

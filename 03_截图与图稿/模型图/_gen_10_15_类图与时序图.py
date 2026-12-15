@@ -361,7 +361,7 @@ def fig11():
     W, H = 1580, 1110
     c = Canvas(W, H)
     c.text_c(W / 2, 26, "图 3-11  会议媒体子系统类图（com.wbu.smartmeeting.media）", size=22, bold=True, color=INK)
-    c.text_c(W / 2, 53, "模板方法（AbstractFfmpegCapture）+ 接口多态（MediaCapture / Whisper 无关）；协议 28B 包头 + 1200B 分片；服务端单播转发；按最终源码对账",
+    c.text_c(W / 2, 53, "模板方法（AbstractFfmpegCapture）+ 接口多态（MediaCapture）+ 协议 28B 包头 / 1200B 分片 + 服务端单播转发 + 按最终源码对账",
              size=11.2, color=GREY)
     B = {}
 
@@ -497,7 +497,10 @@ def fig11():
     c.line(bk[0], rr[1] + rr[3] / 2, B["Room"][0], B["Room"][1] + B["Room"][3] / 2, LINE, 1.8)
     bk = diamond(c, (B["Room"][0] + B["Room"][2], B["Room"][1] + B["Room"][3] / 2), 180, 13, LINE, hollow=True)
     c.line(bk[0], B["Room"][1] + B["Room"][3] / 2, B["RoomMember"][0], B["RoomMember"][1] + B["RoomMember"][3] / 2, LINE, 1.8)
-    lbl(c, (B["Room"][0] + B["Room"][2] + B["RoomMember"][0]) / 2, B["Room"][1] + B["Room"][3] / 2 - 13, "成员 0..*", size=9.2, color="#334455")
+    mx_ = (B["Room"][0] + B["Room"][2] + B["RoomMember"][0]) / 2
+    my_ = B["Room"][1] + B["Room"][3] / 2
+    lbl(c, mx_, my_ - 13, "成员", size=9.2, color="#334455")
+    lbl(c, mx_, my_ + 12, "0..*", size=8.8, color=GREY)
     # RoomMember —— ClientConnection（关联）
     c.line(B["RoomMember"][0] + B["RoomMember"][2], B["RoomMember"][1] + B["RoomMember"][3] / 2,
            B["ClientConnection"][0], B["ClientConnection"][1] + B["ClientConnection"][3] / 2, LINE, 1.8)
