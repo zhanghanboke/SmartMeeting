@@ -90,7 +90,7 @@ public final class RechargeView extends BorderPane implements PageView {
         payButton.setMinWidth(190);
         payButton.setOnAction(e -> doPay());
         HBox actionRow = new HBox(14, payButton,
-                UiCommon.wrapLabel("模拟支付：点击后弹出「模拟收银台」，可选支付宝（模拟）/ 微信支付（模拟），不接入真实支付接口。", "text-sub"));
+                UiCommon.wrapLabel("模拟支付：点击后弹出「模拟收银台」——订单摘要 → 选择支付方式 → 确认支付 → 处理进度 → 成功回执 / 失败重试（15 分钟倒计时，不接入真实支付接口、不产生真实扣款）。", "text-sub"));
         actionRow.setAlignment(Pos.CENTER_LEFT);
 
         successLabel.setMaxWidth(Double.MAX_VALUE);
@@ -187,7 +187,9 @@ public final class RechargeView extends BorderPane implements PageView {
         TableColumn<RechargeOrder, String> payCol = UiCommon.textColumn("支付方式", 132, RechargeOrder::getPayMethodLabel);
         TableColumn<RechargeOrder, String> timeCol = UiCommon.textColumn("支付时间", 168,
                 o -> UiCommon.formatTime(o.getPayTime()));
-        orderTable.getColumns().addAll(noCol, typeCol, daysCol, amountCol, payCol, timeCol);
+        TableColumn<RechargeOrder, String> statusCol = UiCommon.textColumn("状态", 76,
+                o -> "PAID".equalsIgnoreCase(o.getPayStatus()) ? "已支付" : (o.getPayStatus() == null ? "—" : o.getPayStatus()));
+        orderTable.getColumns().addAll(noCol, typeCol, daysCol, amountCol, payCol, statusCol, timeCol);
         orderTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         orderTable.setFixedCellSize(40);
         orderTable.setMinHeight(168);
@@ -257,79 +259,30 @@ public final class RechargeView extends BorderPane implements PageView {
             FxUtil.errorAlert("登录状态已失效，请重新登录");
             return;
         }
-        MemberType type = selectedType == null ? MemberType.MONTH : selectedType;
-        String payMethod = showCashier(type, u);
-        if (payMethod == null) {
-            return; // 取消支付：不落单、不改数据
-        }
-
-        // 「支付处理中…」约 1 秒（纯视觉），随后走真实入库事务
+        final MemberType type = selectedType == null ? MemberType.MONTH : selectedType;
         payButton.setDisable(true);
-        payButton.setText("支付处理中…");
-        successLabel.setVisible(false);
-        successLabel.setManaged(false);
-        PauseTransition pause = new PauseTransition(Duration.seconds(1));
-        pause.setOnFinished(ev -> UiCommon.runAsync("会员充值",
-                () -> AppContext.getInstance().getRechargeService().recharge(u.getIdValue(), type, payMethod),
-                order -> {
-                    resetPayButton();
-                    onRechargeSuccess(order, type);
-                },
-                err -> {
-                    resetPayButton();
-                    UiCommon.showError(err);
-                }));
-        pause.play();
+        payButton.setText("收银台已打开…");
+        CashierDialog.Outcome out;
+        try {
+            out = CashierDialog.open(UiCommon.windowOf(this), type, u,
+                    (t, pm) -> AppContext.getInstance().getRechargeService().recharge(u.getIdValue(), t, pm));
+        } finally {
+            resetPayButton();
+        }
+        if (out == null) {
+            FxUtil.infoAlert("提示", "已取消支付，本次未产生订单");
+            return;
+        }
+        if (!out.paid()) {
+            FxUtil.infoAlert("支付未完成", out.message() == null ? "支付未完成，本次未产生订单" : out.message());
+            return;
+        }
+        onRechargeSuccess(out.order(), type);
     }
 
     private void resetPayButton() {
         payButton.setDisable(false);
         payButton.setText("立即充值（模拟支付）");
-    }
-
-    /** 模拟收银台：确认支付返回 payMethod（ALIPAY_SIM / WECHAT_SIM）；取消/关闭返回 null 并提示「已取消支付」。 */
-    private String showCashier(MemberType type, User user) {
-        Label title = UiCommon.h2("模拟收银台");
-        Label sub = UiCommon.wrapLabel("本收银台为模拟支付（不接入真实支付宝/微信），点击「确认支付」后生成订单并立即更新会员有效期。", "text-sub");
-
-        ToggleGroup payGroup = new ToggleGroup();
-        RadioButton alipay = new RadioButton("支付宝（模拟）");
-        alipay.setUserData("ALIPAY_SIM");
-        alipay.setToggleGroup(payGroup);
-        alipay.setSelected(true);
-        RadioButton wechat = new RadioButton("微信支付（模拟）");
-        wechat.setUserData("WECHAT_SIM");
-        wechat.setToggleGroup(payGroup);
-        HBox payRow = new HBox(22, alipay, wechat);
-        payRow.setAlignment(Pos.CENTER_LEFT);
-
-        BigDecimal amount = type.getAmount();
-        Label amountKey = UiCommon.label("应付金额", "kv-key");
-        amountKey.setMinWidth(86);
-        Label amountVal = UiCommon.label("¥" + amount.toPlainString(), "cashier-amount");
-        HBox amountRow = new HBox(8, amountKey, amountVal);
-        amountRow.setAlignment(Pos.CENTER_LEFT);
-
-        VBox bill = UiCommon.cardFlat(
-                UiCommon.kvRow("套餐", type.getLabel()),
-                UiCommon.kvRow("有效期", type.getDays() + " 天"),
-                UiCommon.kvRow("会员到期", user.getMemberEndTime() == null ? "未开通（本次为新开通）"
-                        : UiCommon.formatTime(user.getMemberEndTime())),
-                amountRow,
-                new VBox(6, UiCommon.fieldLabel("支付方式"), payRow));
-
-        VBox content = new VBox(12, title, sub, bill,
-                UiCommon.hint("到期时间计算：未到期续费 = 原到期时间 + " + type.getDays() + " 天（顺延）；首次开通或已到期 = 支付时间 + "
-                        + type.getDays() + " 天（重新起算）。"));
-
-        String choice = UiCommon.showModalDialog(UiCommon.windowOf(this), "模拟收银台", content, 480,
-                "确认支付|btn-primary", "取消|btn-secondary");
-        if (!"确认支付".equals(choice)) {
-            FxUtil.infoAlert("提示", "已取消支付");
-            return null;
-        }
-        Object pm = payGroup.getSelectedToggle() == null ? null : payGroup.getSelectedToggle().getUserData();
-        return pm == null ? "ALIPAY_SIM" : String.valueOf(pm);
     }
 
     private void onRechargeSuccess(RechargeOrder order, MemberType type) {
@@ -338,11 +291,10 @@ public final class RechargeView extends BorderPane implements PageView {
             return;
         }
         String msg = "充值成功！" + type.getLabel() + " " + type.getDays() + " 天已生效，会员有效期至 "
-                + UiCommon.formatTime(order.getAfterEndTime());
+                + UiCommon.formatTime(order.getAfterEndTime()) + "（订单号 " + order.getOrderNo() + "，状态：已支付）";
         successLabel.setText(msg);
         successLabel.setVisible(true);
         successLabel.setManaged(true);
-        FxUtil.infoAlert("充值成功", msg);
         refreshUserAsync();
         loadOrdersAsync();
         main.refreshUserHeader();
