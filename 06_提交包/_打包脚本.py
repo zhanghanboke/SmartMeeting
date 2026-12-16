@@ -8,7 +8,7 @@ ZIP = os.path.join(HERE, "张涵240591023_面向对象程序设计期末实训_�
 
 EXCLUDE_DIRS = {
     "target", "lib", ".venv", "models", "__pycache__", "out", "logs", "tmp",
-    "recordings", "minutes", ".git", "test_audio/results",
+    "recordings", "minutes", ".git", ".github", "test_audio/results",
 }
 EXCLUDE_FILES = {"config.local.properties", "download_model.log", "download_model_mirror.log",
                  "pip_install.log", "server_run.log", "acceptance_run.log"}

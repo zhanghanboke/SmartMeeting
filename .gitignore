@@ -43,3 +43,6 @@ config.local.properties
 05_过程文档/_tools/shots/*.log
 06_提交包/SmartMeeting_局域网客户端/
 06_提交包/SmartMeeting_局域网客户端_*.zip
+
+06_提交包/可选_局域网联机/
+02_报告/_过程杂项/
