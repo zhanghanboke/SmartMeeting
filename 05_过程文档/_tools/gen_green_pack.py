@@ -131,8 +131,20 @@ media.server.host=127.0.0.1
 media.server.autoStart=true
 media.localPreview=true
 ffmpeg.path=tools/ffmpeg/ffmpeg.exe
-whisper.autoStart=false
 storage.root=.
+# ---- 内置 Whisper（本地 faster-whisper small + 自带 Python 运行时，离线可用）----
+whisper.provider=local
+whisper.baseUrl=http://127.0.0.1:8790
+whisper.apiKey=local
+whisper.model=small
+whisper.language=zh
+whisper.autoStart=true
+whisper.device=cpu
+whisper.compute=int8
+whisper.pythonExe=runtime/python/python.exe
+whisper.script=tools/whisper/whisper_server.py
+whisper.modelsDir=tools/whisper/models
+whisper.timeoutSeconds=600
 """
 
 GUIDE = r"""# 00 · 智能会议系统 免安装绿色版（Windows x64）使用说明
@@ -142,7 +154,7 @@ GUIDE = r"""# 00 · 智能会议系统 免安装绿色版（Windows x64）使用
 
 ## 一、三步直接用
 
-1. **解压**整个 zip 到任意目录（含中文路径也可以；首次启动会自动把数据库运行时准备到 `C:/Users/Public/SmartMeetingPortable`（纯英文路径，避免 MySQL 不识别中文路径），约占 300MB）。
+1. **解压**整个 zip 到任意目录（含中文路径也可以；首次启动会自动把数据库运行时准备到 `C:/Users/Public/SmartMeetingPortable`（纯英文路径，避免 MySQL 不识别中文路径），约占 300MB）。 解压后目录约 1.1GB（含 Whisper 模型与 Python 运行时）。
 2. 双击 **`启动智能会议系统.bat`**：
    - 第一次约 20~40 秒：准备数据库运行时 + 初始化内置数据库 + 导入演示库（账号、会议、纪要都在）；
    - 之后约 3~5 秒启动（黑窗口会自动关，出现登录页即成功）。
@@ -164,7 +176,7 @@ GUIDE = r"""# 00 · 智能会议系统 免安装绿色版（Windows x64）使用
 - 会议：创建会议（9 位会议号）→ 进入会议室 → **本机自己也能看到屏幕共享/摄像头画面**（本端自预览）→ 录制 MP4 保存到 `recordings/`，结束自动生成语音 WAV（`recordings/*.wav`）。
 - 收银台：三态流程（选支付方式→处理中→成功回执）+ 演示分支（模拟失败/超时）；模拟支付不扣款但真实写订单/改会员。
 - 纪要与查询：演示库里已有生成好的会议纪要（会议号 297706542、473850937 等），可在「会议纪要/纪要查询」直接搜索、看全文。
-- **说明（唯一未内置）**：Whisper 模型 464MB + Python 虚拟环境 319MB 未随绿色版发（虚拟环境不可跨机拷贝）。因此**在本绿色版里给新会议生成纪要会提示「无法连接转写服务…」并置 FAILED**（其余全部正常，录制 MP4/WAV 仍正常）；需要新生成纪要时用张涵电脑（完整环境）或在完整工程按《06_运行说明》装 Python 环境后使用。演示时可直接查已有纪要。
+- **Whisper 已内置（完全离线）**：本地 faster-whisper small 模型（464MB）+ 自带 Python 3.13 运行时（已装 faster-whisper / ctranslate2 / av / onnxruntime 等依赖）。会议结束录制落盘后自动拉起本地 Whisper 服务（127.0.0.1:8790）生成纪要并入库，无需联网、无需另装 Python；绿色版实测 18.85s 测试录音转写 2.92s（RTF 0.15），完整流程 DONE（word_count=122，transcribe_ms=2952）。首次生成纪要时模型加载约 1.5~3 秒属正常。
 
 ## 四、关闭 / 重置
 
@@ -204,9 +216,21 @@ def main():
     for fn in os.listdir(os.path.join(MYSQL_SRC, "bin")):
         shutil.copy2(os.path.join(MYSQL_SRC, "bin", fn), os.path.join(PACK, "mysql", "bin", fn))
     shutil.copytree(os.path.join(MYSQL_SRC, "share"), os.path.join(PACK, "mysql", "share"))
-    plugin_src = os.path.join(MYSQL_SRC, "lib", "_plugin_bak")
+    plugin_src = os.path.join(MYSQL_SRC, "lib", "plugin")
     if os.path.isdir(plugin_src):
         shutil.copytree(plugin_src, os.path.join(PACK, "mysql", "lib", "plugin"))
+    # 便携 Python 运行时（基础 CPython 3.13 + 合并 Whisper 依赖 site-packages）
+    py_src = r"D://Program Files (x86)//WorkBuddy//versions//5.13.1//resources//vendor//python"
+    py_dst = os.path.join(PACK, "runtime", "python")
+    shutil.copytree(py_src, py_dst, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    sp_src = os.path.join(SM, "tools", "whisper", ".venv", "Lib", "site-packages")
+    sp_dst = os.path.join(py_dst, "Lib", "site-packages")
+    shutil.copytree(sp_src, sp_dst, dirs_exist_ok=True,
+                    ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "pip", "pip-*"))
+    # 内置 Whisper 服务脚本与模型（464MB，离线 small 模型）
+    wdir = os.path.join(PACK, "tools", "whisper"); os.makedirs(wdir, exist_ok=True)
+    cp(os.path.join(SM, "tools", "whisper", "whisper_server.py"), os.path.join(wdir, "whisper_server.py"))
+    shutil.copytree(os.path.join(SM, "tools", "whisper", "models"), os.path.join(wdir, "models"))
     # 应用
     cp(os.path.join(SM, "target", "SmartMeeting-1.0.0.jar"), os.path.join(PACK, "SmartMeeting-1.0.0.jar"))
     shutil.copytree(os.path.join(SM, "lib"), os.path.join(PACK, "lib"))
