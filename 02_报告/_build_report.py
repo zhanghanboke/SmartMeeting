@@ -54,7 +54,7 @@ def fill_cover():
     set_cell(rows[5].cells[0], "成员", size=12, align="center")
     set_cell(rows[5].cells[1], "角色C", size=12, align="center")
     set_cell(rows[5].cells[2], "滕轩 240591024", size=12, align="center")
-    set_cell(rows[6].cells[2], "2026 年 12 月 20 日", size=12, align="center")
+    set_cell(rows[6].cells[2], "2026 年 12 月 16 日", size=12, align="center")
     # 专业（保留原格式，仅去掉多余空格）
     set_cell(rows[1].cells[2], "软件工程", size=12, align="center")
 
@@ -112,7 +112,7 @@ TOOLS = [
      "需外部 ffmpeg.exe（交付拷贝 tools/ffmpeg/）；设备被占用/黑帧需降级处理；命令行拼错排查成本高于 API"),
     ("开发调试与测试工具",
      "IntelliJ IDEA / VS Code + JDK 21 + JUnit 5.11.4 + MySQL 9.0 命令行 + curl；类似工具：Eclipse、Postman",
-     "编码、Maven 依赖管理、JUnit 单元/集成测试（85 个自动化测试）、curl 验证 Whisper 接口、SQL 核对数据",
+     "编码、Maven 依赖管理、JUnit 单元/集成/验收测试（101 个自动化测试 + 26 条验收要点）、curl 验证 Whisper 接口、SQL 核对数据",
      "Java/Maven 工程；需在无界面环境下自动化回归",
      "IDE 占内存；JUnit 不覆盖真实 UI 点击流（另需人工/截图验证）；MySQL 命令行不如可视化工具直观"),
     ("项目进度与文档工具",
