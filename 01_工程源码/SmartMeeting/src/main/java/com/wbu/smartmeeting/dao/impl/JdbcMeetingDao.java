@@ -77,6 +77,97 @@ public class JdbcMeetingDao implements MeetingDao {
     }
 
     @Override
+    public boolean insertIfAbsent(Meeting m) {
+        try (Connection conn = DbUtil.getConnection();
+             PreparedStatement ps = conn.prepareStatement(SQL_INSERT, Statement.RETURN_GENERATED_KEYS)) {
+            bindInsert(ps, m);
+            ps.executeUpdate();
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    m.setId(keys.getLong(1));
+                }
+            }
+            return true;
+        } catch (SQLException e) {
+            if (DbUtil.isDuplicateKey(e)) {
+                // 会议号撞号：不抛异常，交给 Service 换号重试（并发下也不会出现“先查后插”的竞态）
+                LOG.warning("t_meeting 会议号冲突，换号重试：" + m.getMeetingNo());
+                m.setId(null);
+                return false;
+            }
+            throw dbError("insertIfAbsent", e);
+        }
+    }
+
+    private void bindInsert(PreparedStatement ps, Meeting m) throws SQLException {
+        ps.setString(1, m.getMeetingNo());
+        ps.setString(2, m.getTitle());
+        ps.setLong(3, m.getHostUserId());
+        ps.setString(4, m.getStatus() == null ? MeetingStatus.SCHEDULED.name() : m.getStatus().name());
+        setTimestamp(ps, 5, m.getActualStartTime());
+        setTimestamp(ps, 6, m.getActualEndTime());
+        if (m.getDurationSec() == null) {
+            ps.setNull(7, Types.INTEGER);
+        } else {
+            ps.setInt(7, m.getDurationSec());
+        }
+        ps.setString(8, m.getRecordingPath());
+        if (m.getRecordingSize() == null) {
+            ps.setNull(9, Types.BIGINT);
+        } else {
+            ps.setLong(9, m.getRecordingSize());
+        }
+        ps.setString(10, m.getRecordingStatus() == null ? RecordingStatus.NONE.name() : m.getRecordingStatus().name());
+        ps.setInt(11, m.getAbnormalFlag() == null ? 0 : m.getAbnormalFlag());
+        setTimestamp(ps, 12, m.getCreateTime());
+    }
+
+    @Override
+    public int casStart(long meetingId, LocalDateTime startTime) {
+        String sql = "UPDATE t_meeting SET status = 'ONGOING', actual_start_time = ? WHERE id = ? AND status = 'SCHEDULED'";
+        return updateCount(sql, ps -> {
+            setTimestamp(ps, 1, startTime);
+            ps.setLong(2, meetingId);
+        }, "casStart");
+    }
+
+    @Override
+    public int casEnd(long meetingId, LocalDateTime endTime, int durationSec) {
+        String sql = "UPDATE t_meeting SET status = 'ENDED', actual_end_time = ?, duration_sec = ? "
+                + "WHERE id = ? AND status = 'ONGOING'";
+        return updateCount(sql, ps -> {
+            setTimestamp(ps, 1, endTime);
+            ps.setInt(2, durationSec);
+            ps.setLong(3, meetingId);
+        }, "casEnd");
+    }
+
+    @Override
+    public List<String> listEndedSavedWithoutMinutes() {
+        String sql = "SELECT t.meeting_no FROM t_meeting t WHERE t.status = 'ENDED' AND t.recording_status = 'SAVED' "
+                + "AND NOT EXISTS (SELECT 1 FROM t_minutes m WHERE m.meeting_no = t.meeting_no) ORDER BY t.id ASC";
+        List<String> list = new ArrayList<>();
+        try (Connection conn = DbUtil.getConnection(); PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(rs.getString(1));
+            }
+            return list;
+        } catch (SQLException e) {
+            throw dbError("listEndedSavedWithoutMinutes", e);
+        }
+    }
+
+    private int updateCount(String sql, Binder binder, String op) {
+        try (Connection conn = DbUtil.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            binder.bind(ps);
+            return ps.executeUpdate();
+        } catch (SQLException e) {
+            throw dbError(op, e);
+        }
+    }
+
+    @Override
     public Meeting findById(long meetingId) {
         return queryById("SELECT " + COLUMNS + " FROM t_meeting WHERE id = ?", meetingId);
     }

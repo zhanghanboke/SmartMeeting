@@ -5,6 +5,8 @@ import com.wbu.smartmeeting.media.protocol.PacketCodec;
 import com.wbu.smartmeeting.media.protocol.PacketHeader;
 import org.junit.jupiter.api.Test;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.List;
 
@@ -68,6 +70,47 @@ class PacketCodecTest {
         assertEquals(MediaType.REGISTER.code(), d.header().mediaType());
         assertEquals(1, d.header().fragTotal());
         assertEquals(0, d.payload().length);
+    }
+
+    @Test
+    void 头部偏移按文档28字节布局_保留2字节为0_ts在20_payload在28() {
+        long ts = 1767000000123L;
+        PacketHeader h = new PacketHeader(MediaType.SCREEN.code(), 0x01020304, 0x0A0B, 0x11223344, 0, 1, ts);
+        byte[] payload = new byte[PacketCodec.MAX_PAYLOAD];
+        for (int i = 0; i < payload.length; i++) {
+            payload[i] = (byte) (i * 13 + 7);
+        }
+        List<byte[]> frags = PacketCodec.encodeFragments(h, payload);
+        assertEquals(1, frags.size());
+        byte[] dg = frags.get(0);
+
+        // 1200B 负载 → 数据报恰为 28 + 1200 = 1228 字节（头部 28，不再有尾部填充）
+        assertEquals(28 + PacketCodec.MAX_PAYLOAD, dg.length);
+        assertEquals(1228, dg.length);
+
+        ByteBuffer b = ByteBuffer.wrap(dg).order(ByteOrder.BIG_ENDIAN);
+        assertEquals((byte) 0x53, b.get(0));
+        assertEquals((byte) 0x4D, b.get(1));
+        assertEquals((byte) 0x01, b.get(2));
+        assertEquals(MediaType.SCREEN.code(), b.get(3));
+
+        // 逐字段读固定偏移：roomId@4 senderId@8 frameSeq@10 fragSeq@14 fragTotal@16 reserved@18 ts@20 payload@28
+        assertEquals(0x01020304, b.getInt(4));
+        assertEquals(0x0A0B, b.getShort(8) & 0xFFFF);
+        assertEquals(0x11223344, b.getInt(10));
+        assertEquals(0, b.getShort(14));
+        assertEquals(1, b.getShort(16));
+        assertEquals(0, b.getShort(18), "保留字段 offset 18..19 必须为 0");
+        assertEquals(ts, b.getLong(20), "ts 从 offset 20 起 8 字节");
+
+        byte[] at28 = Arrays.copyOfRange(dg, 28, dg.length);
+        assertArrayEquals(payload, at28, "payload 从 offset 28 开始，无尾部多余字节");
+
+        // 解码端同一口径
+        PacketCodec.DecodedPacket dp = PacketCodec.decode(dg, dg.length);
+        assertNotNull(dp);
+        assertEquals(ts, dp.header().ts());
+        assertArrayEquals(payload, dp.payload());
     }
 
     @Test

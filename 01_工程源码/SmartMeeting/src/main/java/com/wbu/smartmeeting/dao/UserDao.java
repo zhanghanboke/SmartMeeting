@@ -38,6 +38,12 @@ public interface UserDao {
     /** 只改联系方式。 */
     void updateContact(long userId, String contact);
 
+    /**
+     * 个人中心资料更新：单条 SQL 原子更新会员名称与联系方式（避免“先改名字成功、再改联系方式失败”的半更新）。
+     * {@code member_name} 唯一键冲突抛 {@code DUPLICATE_MEMBER_NAME}。
+     */
+    void updateProfile(long userId, String memberName, String contact);
+
     /** 改会员名称（= 登录账号，须唯一；冲突抛 {@code DUPLICATE_MEMBER_NAME}）。 */
     void updateMemberName(long userId, String memberName);
 

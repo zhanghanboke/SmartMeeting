@@ -17,7 +17,8 @@ import java.util.List;
  * 8     senderId    2   房间内 memberId
  * 10    frameSeq    4   该路媒体帧号
  * 14    fragSeq     2   第几片
- * 18    fragTotal   2   总片数
+ * 16    fragTotal   2   总片数
+ * 18    reserved    2   保留，恒为 0（解码时跳过，保证 ts 落在 20..27）
  * 20    ts          8   毫秒
  * 28    payload     <=1200
  * </pre>
@@ -63,6 +64,7 @@ public final class PacketCodec {
             b.putInt(proto.frameSeq());
             b.putShort((short) i);
             b.putShort((short) total);
+            b.putShort((short) 0); // 保留 2 字节（对齐 28B 头部：ts 落在 [20..27]，payload 从 28 开始）
             b.putLong(proto.ts());
             if (n > 0) {
                 b.put(payload, off, n);
@@ -102,6 +104,7 @@ public final class PacketCodec {
         int frameSeq = b.getInt();
         int fragSeq = b.getShort() & 0xFFFF;
         int fragTotal = b.getShort() & 0xFFFF;
+        b.getShort(); // 跳过保留字段（offset 18..19），使 ts 从 offset 20 读起
         long ts = b.getLong();
         int payloadLen = len - HEADER_SIZE;
         byte[] payload = new byte[payloadLen];

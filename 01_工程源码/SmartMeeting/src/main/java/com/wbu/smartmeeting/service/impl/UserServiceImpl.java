@@ -157,18 +157,27 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException(ErrorCode.INVALID_PARAM, Validator.MSG_CONTACT_FORMAT);
         }
 
-        if (!name.equals(user.getMemberName())) {
-            if (userDao.existsByMemberName(name)) {
+        boolean nameChanged = !name.equals(user.getMemberName());
+        boolean contactChanged = !contactTrim.equals(user.getContact());
+        if (!nameChanged && !contactChanged) {
+            return user; // 无变化，不写库
+        }
+
+        if (nameChanged) {
+            // 注意 MySQL 排序规则大小写不敏感：按新名字查重可能查到“自己”（仅大小写不同），必须按 id 排除，
+            // 否则「QaAbc123 -> qaabc123」这种只改大小写会被误报为重复
+            User other = userDao.findByMemberName(name);
+            if (other != null && !java.util.Objects.equals(other.getId(), user.getId())) {
                 throw new BusinessException(ErrorCode.DUPLICATE_MEMBER_NAME, Validator.MSG_MEMBER_NAME_DUPLICATE);
             }
-            userDao.updateMemberName(userId, name);
-            user.setMemberName(name);
         }
-        if (!contactTrim.equals(user.getContact())) {
-            userDao.updateContact(userId, contactTrim);
-            user.setContact(contactTrim);
-        }
-        LOG.info("更新个人资料：userId=" + userId + ", memberName=" + name);
+
+        // 单条 SQL 原子更新（名称 + 联系方式一起生效，不存在半更新）
+        userDao.updateProfile(userId, name, contactTrim);
+        user.setMemberName(name);
+        user.setContact(contactTrim);
+        LOG.info("更新个人资料：userId=" + userId + ", memberName=" + name
+                + (nameChanged ? "（含改名）" : "") + (contactChanged ? "（含改联系方式）" : ""));
         return user;
     }
 

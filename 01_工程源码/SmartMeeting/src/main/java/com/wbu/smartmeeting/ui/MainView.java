@@ -51,6 +51,9 @@ public final class MainView extends BorderPane {
 
     private final Map<String, ToggleButton> navButtons = new LinkedHashMap<>();
     private final Map<String, PageView> pages = new LinkedHashMap<>();
+    // M3(b)：按会议号去重会议室 / 纪要详情窗口（同一账号重复打开只前置已有窗口，避免双窗口串帧/抢设备）
+    private final Map<String, Stage> roomStages = new java.util.HashMap<>();
+    private final Map<String, Stage> minutesStages = new java.util.HashMap<>();
     private final ToggleGroup navGroup = new ToggleGroup();
 
     private final Label pageTitle = UiCommon.label("我的会议", "page-title");
@@ -320,6 +323,18 @@ public final class MainView extends BorderPane {
 
     /** 打开会议室窗口（1280×800；已结束会议由控制器以只读态展示纪要状态/全文）。 */
     public void openRoom(String meetingNo) {
+        if (meetingNo == null || meetingNo.isBlank()) {
+            return;
+        }
+        Stage exist = roomStages.get(meetingNo);
+        if (exist != null && exist.isShowing()) {
+            if (exist.isIconified()) {
+                exist.setIconified(false);
+            }
+            exist.toFront();
+            exist.requestFocus();
+            return;
+        }
         try {
             MeetingRoomView view = new MeetingRoomView(this, meetingNo);
             Stage stage = new Stage();
@@ -334,9 +349,12 @@ public final class MainView extends BorderPane {
             stage.setScene(scene);
             stage.setMinWidth(1120);
             stage.setMinHeight(720);
+            roomStages.put(meetingNo, stage);
+            stage.setOnHidden(e -> roomStages.remove(meetingNo));
             view.start(stage);
             stage.show();
         } catch (RuntimeException e) {
+            roomStages.remove(meetingNo);
             LOG.log(Level.WARNING, "打开会议室失败：" + e.getMessage(), e);
             FxUtil.errorAlert("打开会议室失败：" + UiCommon.errorText(e));
         }
@@ -344,6 +362,18 @@ public final class MainView extends BorderPane {
 
     /** 打开纪要详情窗口（只读文本 + 打开文件所在目录 + 主持人可重新生成）。 */
     public void openMinutesDetail(String meetingNo, String keyword) {
+        if (meetingNo == null || meetingNo.isBlank()) {
+            return;
+        }
+        Stage exist = minutesStages.get(meetingNo);
+        if (exist != null && exist.isShowing()) {
+            if (exist.isIconified()) {
+                exist.setIconified(false);
+            }
+            exist.toFront();
+            exist.requestFocus();
+            return;
+        }
         try {
             MinutesDetailView view = new MinutesDetailView(this, meetingNo, keyword);
             Stage stage = new Stage();
@@ -358,9 +388,12 @@ public final class MainView extends BorderPane {
             stage.setScene(scene);
             stage.setMinWidth(880);
             stage.setMinHeight(640);
+            minutesStages.put(meetingNo, stage);
+            stage.setOnHidden(e -> minutesStages.remove(meetingNo));
             view.start(stage);
             stage.show();
         } catch (RuntimeException e) {
+            minutesStages.remove(meetingNo);
             LOG.log(Level.WARNING, "打开纪要详情失败：" + e.getMessage(), e);
             FxUtil.errorAlert("打开会议纪要失败：" + UiCommon.errorText(e));
         }

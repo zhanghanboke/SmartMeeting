@@ -9,6 +9,7 @@ import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.stage.Stage;
 
+import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -58,6 +59,24 @@ public final class SmartMeetingApp extends Application {
         } catch (Throwable t) {
             recovered = 0;
             LOG.log(Level.WARNING, "启动兜底扫描异常会议失败：" + t.getMessage(), t);
+        }
+        // H1：启动自动补生成 —— 已结束、录制有效（SAVED）但 t_minutes 无记录的会议，立即触发纪要生成（后台线程，不阻塞启动）
+        try {
+            List<String> need = AppContext.getInstance().getMeetingService().listEndedSavedWithoutMinutes();
+            int triggered = 0;
+            for (String no : need) {
+                try {
+                    AppContext.getInstance().getMinutesService().generateAsync(no);
+                    triggered++;
+                } catch (RuntimeException e) {
+                    LOG.warning("启动补生成纪要提交失败 meetingNo=" + no + "：" + e.getMessage());
+                }
+            }
+            if (triggered > 0) {
+                LOG.info("启动补生成纪要已提交：" + triggered + " 场（录制有效但无纪要记录）");
+            }
+        } catch (Throwable t) {
+            LOG.log(Level.WARNING, "启动补生成纪要扫描失败：" + t.getMessage(), t);
         }
         try {
             ffmpegOk = DeviceDetector.ffmpegAvailable();

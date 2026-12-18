@@ -150,7 +150,8 @@ public abstract class AbstractFfmpegCapture implements MediaCapture {
             Thread.currentThread().interrupt();
             code = -1;
         }
-        if (!stopping && running) {
+        if (process == p && running && !stopping) {
+            // 仅当退出的正是"当前"采集进程时才报失败：快速 stop()→start() 后，旧进程的退出回调不能误杀新进程
             running = false;
             fail("采集进程异常退出（exit=" + code + "）" + (lastError.isEmpty() ? "" : "：" + lastError));
         }
@@ -172,7 +173,8 @@ public abstract class AbstractFfmpegCapture implements MediaCapture {
                     errTail.append(text).append('\n');
                 }
                 log.warning(() -> "[" + deviceName + "] " + text);
-                if (isFatal(text)) {
+                if (process == p && running && isFatal(text)) {
+                    // 同上：旧进程的 stderr 残余行不能触发新进程的失败回调
                     fail(text);
                 }
             }

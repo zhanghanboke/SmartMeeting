@@ -95,10 +95,22 @@ public class MeetingServiceImpl implements MeetingService {
         }
         String cleanTitle = Validator.validateTitle(title);
 
+        LocalDateTime now = DateUtil.now();
+        Meeting meeting = new Meeting();
+        meeting.setTitle(cleanTitle);
+        meeting.setHostUserId(hostUserId);
+        meeting.setStatus(MeetingStatus.SCHEDULED);
+        meeting.setRecordingStatus(RecordingStatus.NONE);
+        meeting.setAbnormalFlag(0);
+        meeting.setCreateTime(now);
+
+        // 生成不重复的 9 位会议号：直接靠唯一键 + insertIfAbsent 自愈（最多 5 次），不用“先查后插”避免并发撞号
         String meetingNo = null;
         for (int attempt = 1; attempt <= MEETING_NO_MAX_RETRY; attempt++) {
             String candidate = IdGenerator.meetingNo();
-            if (!meetingDao.existsByNo(candidate)) {
+            meeting.setMeetingNo(candidate);
+            meeting.setId(null);
+            if (meetingDao.insertIfAbsent(meeting)) {
                 meetingNo = candidate;
                 break;
             }
@@ -107,17 +119,6 @@ public class MeetingServiceImpl implements MeetingService {
         if (meetingNo == null) {
             throw new BusinessException(ErrorCode.DB_ERROR, "会议号生成失败，请重试");
         }
-
-        LocalDateTime now = DateUtil.now();
-        Meeting meeting = new Meeting();
-        meeting.setMeetingNo(meetingNo);
-        meeting.setTitle(cleanTitle);
-        meeting.setHostUserId(hostUserId);
-        meeting.setStatus(MeetingStatus.SCHEDULED);
-        meeting.setRecordingStatus(RecordingStatus.NONE);
-        meeting.setAbnormalFlag(0);
-        meeting.setCreateTime(now);
-        meetingDao.insert(meeting);
 
         memberDao.insertOrUpdate(meeting.getId(), meetingNo, hostUserId, MeetingRole.HOST, now);
         addEvent(meeting, EventType.CREATED, hostUserId, "创建会议：标题=" + cleanTitle + "，主持人=" + host.getMemberName(), now);
@@ -171,8 +172,11 @@ public class MeetingServiceImpl implements MeetingService {
         assertTransition(meeting.getStatus(), MeetingStatus.ONGOING);
 
         LocalDateTime now = DateUtil.now();
-        meetingDao.updateStart(meeting.getId(), now);
-        meetingDao.updateStatus(meeting.getId(), MeetingStatus.ONGOING);
+        // 并发保护：用 CAS（WHERE status='SCHEDULED'）保证同一时刻只有一个线程能把会议置为 ONGOING
+        int updated = meetingDao.casStart(meeting.getId(), now);
+        if (updated == 0) {
+            throw concurrentStateConflict(meeting.getId(), MeetingStatus.ONGOING, "onStart");
+        }
         meeting.setActualStartTime(now);
         meeting.setStatus(MeetingStatus.ONGOING);
 
@@ -193,8 +197,11 @@ public class MeetingServiceImpl implements MeetingService {
         if (meeting.getActualStartTime() != null) {
             durationSec = (int) Math.max(0L, Duration.between(meeting.getActualStartTime(), now).getSeconds());
         }
-        meetingDao.updateEnd(meeting.getId(), now, durationSec);
-        meetingDao.updateStatus(meeting.getId(), MeetingStatus.ENDED);
+        // 并发保护：CAS（WHERE status='ONGOING'），并发双击只会有一次成功
+        int updated = meetingDao.casEnd(meeting.getId(), now, durationSec);
+        if (updated == 0) {
+            throw concurrentStateConflict(meeting.getId(), MeetingStatus.ENDED, "onEnd");
+        }
         meeting.setActualEndTime(now);
         meeting.setDurationSec(durationSec);
         meeting.setStatus(MeetingStatus.ENDED);
@@ -207,6 +214,30 @@ public class MeetingServiceImpl implements MeetingService {
         LOG.info("会议结束：meetingNo=" + meeting.getMeetingNo() + ", endTime=" + DateUtil.format(now)
                 + ", duration=" + DateUtil.formatDuration(durationSec));
         return meeting;
+    }
+
+    /**
+     * CAS 未命中（0 行）时重读最新状态，按状态机给出准确文案：
+     * 已被别人推到 ONGOING/ENDED → assertTransition 抛「会议已在进行中 / 已结束」；状态仍是起点说明发生了异常并发 → 刷新重试。
+     */
+    private BusinessException concurrentStateConflict(long meetingId, MeetingStatus target, String op) {
+        Meeting fresh = meetingDao.findById(meetingId);
+        if (fresh == null) {
+            return new BusinessException(ErrorCode.MEETING_NOT_FOUND, "会议号不存在，请检查后重试");
+        }
+        MeetingStatus current = fresh.getStatus();
+        LOG.warning("CAS 并发冲突（" + op + "）：meetingId=" + meetingId + "，库里当前状态=" + current + "，目标=" + target);
+        Set<MeetingStatus> allowed = TRANSITIONS.getOrDefault(current, Set.of());
+        if (allowed.contains(target)) {
+            // 状态看起来仍是允许迁移的起点却 0 行：异常并发（如外部脚本改动），提示刷新重试
+            return new BusinessException(ErrorCode.MEETING_STATE_INVALID, "会议状态已变化，请刷新后重试");
+        }
+        try {
+            assertTransition(current, target);
+        } catch (BusinessException e) {
+            return e;
+        }
+        return new BusinessException(ErrorCode.MEETING_STATE_INVALID, "会议状态已变化，请刷新后重试");
     }
 
     // ------------------------------------------------------------ 查询
@@ -234,6 +265,11 @@ public class MeetingServiceImpl implements MeetingService {
     @Override
     public List<Meeting> listByUser(long userId) {
         return meetingDao.listByUser(userId);
+    }
+
+    @Override
+    public List<String> listEndedSavedWithoutMinutes() {
+        return meetingDao.listEndedSavedWithoutMinutes();
     }
 
     // ------------------------------------------------------------ 录制 / 兜底

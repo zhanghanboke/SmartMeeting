@@ -168,6 +168,22 @@ public class JdbcUserDao implements UserDao {
     }
 
     @Override
+    public void updateProfile(long userId, String memberName, String contact) {
+        String sql = "UPDATE t_user SET member_name = ?, contact = ? WHERE id = ?";
+        try (Connection conn = DbUtil.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, memberName);
+            ps.setString(2, contact);
+            ps.setLong(3, userId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            if (DbUtil.isDuplicateKey(e)) {
+                throw new BusinessException(ErrorCode.DUPLICATE_MEMBER_NAME, Validator.MSG_MEMBER_NAME_DUPLICATE);
+            }
+            throw dbError("updateProfile", e);
+        }
+    }
+
+    @Override
     public void updateMemberName(long userId, String memberName) {
         String sql = "UPDATE t_user SET member_name = ? WHERE id = ?";
         try (Connection conn = DbUtil.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {

@@ -27,6 +27,7 @@ import com.wbu.smartmeeting.model.enums.RecordingStatus;
 import com.wbu.smartmeeting.service.MeetingService;
 import com.wbu.smartmeeting.service.MinutesService;
 import com.wbu.smartmeeting.util.AppLogger;
+import com.wbu.smartmeeting.util.FileUtil;
 import com.wbu.smartmeeting.util.FxUtil;
 
 import javafx.animation.Animation;
@@ -38,6 +39,7 @@ import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 
 import java.io.ByteArrayInputStream;
+import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -170,11 +172,9 @@ public final class MeetingRoomController implements MediaListener {
             return new InitialResult(m, host, "该会议已结束（只读）：可查看纪要状态与全文；主持人可重新生成纪要。");
         }
 
-        if (!host) {
-            // 参会者：写参会记录（幂等，不重复建行）；已结束会在 joinByNo 内被拒
-            m = ms.joinByNo(meetingNo, userId);
-            this.meeting = m;
-        }
+        // L5：无论主持/参会都走一次 joinByNo —— 清掉上次离开的 leave_time（幂等 upsert：不重复建行、保留 HOST 角色）
+        m = ms.joinByNo(meetingNo, userId);
+        this.meeting = m;
 
         MediaServerBootstrap.Info info = MediaServerBootstrap.current();
         MediaClient c = new MediaClient();
@@ -405,7 +405,27 @@ public final class MeetingRoomController implements MediaListener {
                 rr = rs.stopAndWait(); // 最长约 13s：写 q → waitFor(8s) → taskkill
                 this.recordingService = null;
             }
+            // H2 幂等：先按真实结果定 ok/路径/大小；若本次无录制进程，回读库里是否已 SAVED 且文件有效（防止重试把 SAVED 降级为 FAILED）
             boolean ok = rr != null && rr.ok();
+            String relPath = rr != null ? rr.relativePath() : null;
+            long bytes = rr != null ? rr.bytes() : 0L;
+            if (rs == null) {
+                try {
+                    Meeting fresh = ms.findByNo(meetingNo);
+                    if (fresh != null && fresh.getRecordingStatus() == RecordingStatus.SAVED
+                            && fresh.getRecordingPath() != null && !fresh.getRecordingPath().isBlank()) {
+                        Path savedFile = FileUtil.resolveSafe(fresh.getRecordingPath());
+                        long existsSize = FileUtil.sizeOf(savedFile);
+                        if (existsSize > FileUtil.MIN_RECORDING_BYTES) {
+                            ok = true;
+                            relPath = fresh.getRecordingPath();
+                            bytes = existsSize;
+                        }
+                    }
+                } catch (RuntimeException e) {
+                    LOG.log(Level.WARNING, "结束会议回读录制状态失败：" + e.getMessage());
+                }
+            }
             Meeting current = this.meeting != null ? this.meeting : m;
             int durationSec = 0;
             if (current.getActualStartTime() != null) {
@@ -413,13 +433,27 @@ public final class MeetingRoomController implements MediaListener {
             } else if (rr != null) {
                 durationSec = (int) Math.max(0L, rr.elapsedMs() / 1000);
             }
-            if (ok) {
-                ms.markRecording(meetingNo, RecordingStatus.SAVED, rr.relativePath(), rr.bytes(), durationSec);
-            } else {
-                String rel = rr == null ? RecordingService.relativePathOf(meetingNo) : rr.relativePath();
-                long bytes = rr == null ? 0L : rr.bytes();
-                ms.markRecording(meetingNo, RecordingStatus.FAILED, rel, bytes, durationSec);
+            if (rr == null && !ok) {
+                // 无录制进程且库中并非 SAVED：仅当当前不是 SAVED 时才写 FAILED（避免覆盖有效录制）
+                boolean alreadySaved = false;
+                try {
+                    Meeting fresh = ms.findByNo(meetingNo);
+                    alreadySaved = fresh != null && fresh.getRecordingStatus() == RecordingStatus.SAVED;
+                } catch (RuntimeException ignored) {
+                    // 读不到则按 FAILED 处理
+                }
+                if (!alreadySaved) {
+                    ms.markRecording(meetingNo, RecordingStatus.FAILED, RecordingService.relativePathOf(meetingNo), 0L, durationSec);
+                }
+            } else if (rr != null) {
+                if (ok) {
+                    ms.markRecording(meetingNo, RecordingStatus.SAVED, relPath, bytes, durationSec);
+                } else {
+                    String rel = relPath == null ? RecordingService.relativePathOf(meetingNo) : relPath;
+                    ms.markRecording(meetingNo, RecordingStatus.FAILED, rel, bytes, durationSec);
+                }
             }
+            // ok 且 rr==null（重试场景、库里已 SAVED）：不再重复 markRecording，保留既有 SAVED 记录
             Meeting endedMeeting = ms.end(meetingNo, userId);
             try {
                 if (client != null) {
@@ -446,7 +480,7 @@ public final class MeetingRoomController implements MediaListener {
                     LOG.log(Level.WARNING, "触发纪要生成失败：" + minutesError);
                 }
             }
-            return new EndOutcome(endedMeeting, ok, rr, triggered, minutesError, durationSec);
+            return new EndOutcome(endedMeeting, ok, rr, triggered, minutesError, durationSec, relPath, bytes);
         }, out -> {
             setBusy(false);
             view.setEndButtonText("结束会议");
@@ -459,13 +493,15 @@ public final class MeetingRoomController implements MediaListener {
             view.setRole(isHost);
             view.setReadOnlyEnded();
             RecordingResult rr = out.recording();
-            if (out.recordingOk() && rr != null) {
-                String msg = "会议已结束，录制文件已保存：" + rr.relativePath() + "（时长 "
-                        + UiCommon.formatDuration(out.durationSec()) + "，大小 " + UiCommon.formatSize(rr.bytes()) + "）";
-                view.setHint("会议已结束，录制文件：" + rr.relativePath(), false);
-                String choice = showSavedDialog(msg, rr.relativePath());
+            String savedPath = out.relPath();
+            long savedBytes = out.bytes();
+            if (out.recordingOk() && savedPath != null) {
+                String msg = "会议已结束，录制文件已保存：" + savedPath + "（时长 "
+                        + UiCommon.formatDuration(out.durationSec()) + "，大小 " + UiCommon.formatSize(savedBytes) + "）";
+                view.setHint("会议已结束，录制文件：" + savedPath, false);
+                String choice = showSavedDialog(msg, savedPath);
                 if ("打开所在文件夹".equals(choice)) {
-                    UiCommon.openFileLocation(rr.relativePath());
+                    UiCommon.openFileLocation(savedPath);
                 }
                 if (out.triggeredMinutes()) {
                     view.setMinutesBanner("纪要生成中…（已触发本地 Whisper 转写，可离开会议室，稍后在「纪要查询」查看）", "pending");
@@ -474,7 +510,7 @@ public final class MeetingRoomController implements MediaListener {
                 }
                 refreshMinutesAsync();
             } else {
-                String reason = rr == null ? "未找到录制进程（可能录制未成功启动）" : rr.message();
+                String reason = rr == null ? "未找到录制进程，且库中无有效录制文件" : rr.message();
                 FxUtil.errorAlert("录制文件异常，无法生成会议纪要\n（" + reason + "）");
                 view.setMinutesBanner("录制文件异常，无法生成会议纪要（recording_status=FAILED）", "fail");
                 view.setRegenerateEnabled(false);
@@ -485,21 +521,22 @@ public final class MeetingRoomController implements MediaListener {
             setBusy(false);
             view.setEndButtonText("结束会议");
             UiCommon.showError(err);
+            // 失败后按数据库真实状态回读界面（可能已 ENDED / 已 SAVED）
+            refreshMeetingAsync();
+            refreshMinutesAsync();
         });
     }
 
-    /** 重新生成纪要（仅主持人；DONE 需二次确认）。 */
+    /**
+     * 纪要按钮（仅主持人）：有纪要行 →「重新生成纪要」（DONE 需二次确认，走 retry）；
+     * 无纪要行（H1：异常恢复/上次触发失败导致 t_minutes 无记录）但会议已结束且录制有效 →「生成纪要」（走 generateAsync）。
+     */
     public void onRegenerate() {
         if (closed) {
             return;
         }
         if (!isHost) {
             FxUtil.errorAlert(MSG_HOST_ONLY);
-            return;
-        }
-        Minutes m = this.minutes;
-        if (m == null || m.getId() == null) {
-            FxUtil.infoAlert("提示", "该会议暂无纪要记录，无法重新生成");
             return;
         }
         MinutesService svc = AppContext.getInstance().getMinutesService();
@@ -509,7 +546,44 @@ public final class MeetingRoomController implements MediaListener {
         } catch (RuntimeException e) {
             generating = false;
         }
-        if (generating || m.getStatus() == MinutesStatus.PENDING) {
+        if (generating) {
+            FxUtil.infoAlert("提示", "纪要正在生成中，请稍候…（生成中「重新生成纪要」不可用）");
+            return;
+        }
+        Minutes m = this.minutes;
+        if (m == null) {
+            // H1：t_minutes 无行 —— 仅当会议已结束、本人是主持人且录制已落盘（SAVED）时允许现场补生成
+            Meeting cur = this.meeting;
+            boolean canGenerate = isEnded() && cur != null
+                    && cur.getRecordingStatus() == RecordingStatus.SAVED;
+            if (!canGenerate) {
+                FxUtil.infoAlert("提示", "该会议暂无纪要记录，无法重新生成");
+                return;
+            }
+            if (!FxUtil.confirmAlert("生成纪要", "将根据录制文件 recordings/meeting_" + meetingNo
+                    + ".mp4 调用本地 Whisper 转写生成会议纪要，是否继续？")) {
+                return;
+            }
+            view.setRegenerateEnabled(false);
+            view.setOpenMinutesVisible(false);
+            view.setMinutesBanner("纪要生成中…（正在转写，完成后自动刷新）", "pending");
+            UiCommon.runAsync("生成纪要", () -> {
+                svc.generateAsync(meetingNo);
+                return Boolean.TRUE;
+            }, ok -> {
+                LOG.info("纪要生成任务已提交（无纪要行补生成）：meetingNo=" + meetingNo);
+                refreshMinutesAsync();
+            }, err -> {
+                UiCommon.showError(err);
+                refreshMinutesAsync();
+            });
+            return;
+        }
+        if (m.getId() == null) {
+            FxUtil.infoAlert("提示", "该会议暂无纪要记录，无法重新生成");
+            return;
+        }
+        if (m.getStatus() == MinutesStatus.PENDING) {
             FxUtil.infoAlert("提示", "纪要正在生成中，请稍候…（生成中「重新生成纪要」不可用）");
             return;
         }
@@ -851,16 +925,38 @@ public final class MeetingRoomController implements MediaListener {
                     di.cameraNames(), di.micNames());
             boolean changed = !java.util.Objects.equals(cam, old.cameraName())
                     || !java.util.Objects.equals(mic, old.micName());
-            this.deviceInfo = merged;
-            try {
-                if (changed && captureManager != null) {
-                    captureManager.updateDeviceInfo(merged);
-                }
-            } catch (RuntimeException e) {
-                LOG.log(Level.WARNING, "刷新设备后重启采集失败：" + e.getMessage(), e);
+            String hintText = "设备列表已刷新：摄像头 " + di.cameraNames().size() + " 个，麦克风 " + di.micNames().size() + " 个";
+            if (!changed) {
+                // 当前选择仍可用：只更新候选列表，不重启采集
+                this.deviceInfo = merged;
+                applyDeviceOptions(merged);
+                view.setHint(hintText, false);
+                return;
             }
-            applyDeviceOptions(merged);
-            view.setHint("设备列表已刷新：摄像头 " + di.cameraNames().size() + " 个，麦克风 " + di.micNames().size() + " 个", false);
+            // L6：需要按新设备重启采集时再套一层后台任务，避免在 JavaFX 线程里等 ffmpeg 启停
+            final MediaDeviceInfo target = merged;
+            UiCommon.runAsync("应用设备列表", () -> {
+                CaptureManager cm = this.captureManager;
+                if (cm != null) {
+                    cm.updateDeviceInfo(target);
+                }
+                return target;
+            }, applied -> {
+                if (closed) {
+                    return;
+                }
+                this.deviceInfo = applied;
+                applyDeviceOptions(applied);
+                updatePlaceholdersSafe();
+                view.setHint(hintText, false);
+            }, err -> {
+                if (closed) {
+                    return;
+                }
+                this.deviceInfo = target;
+                applyDeviceOptions(target);
+                view.setHint("刷新设备后重启采集失败：" + UiCommon.errorText(err), true);
+            });
         }, err -> {
             if (!closed) {
                 view.setHint("刷新设备失败：" + UiCommon.errorText(err), true);
@@ -987,6 +1083,7 @@ public final class MeetingRoomController implements MediaListener {
         MinutesStatus st = m == null ? null : m.getStatus();
 
         if (generating || st == MinutesStatus.PENDING) {
+            view.setRegenerateButtonText("重新生成纪要");
             if (!generating && endedNow) {
                 // 进程重启等导致 PENDING 但没有任务在跑：提示可重新生成
                 view.setMinutesBanner("上次纪要生成未完成（状态=生成中），可点击「重新生成纪要」重新生成", "pending");
@@ -1000,13 +1097,24 @@ public final class MeetingRoomController implements MediaListener {
             return;
         }
         if (m == null) {
-            view.setMinutesBanner(endedNow
-                    ? "该会议暂无纪要记录（可能录制文件异常未触发生成）"
-                    : "会议结束后自动生成纪要（本地 Whisper）", "info");
+            // H1：异常恢复 / 上次触发失败后 t_minutes 无行；若录制已 SAVED 且本人是主持人 → 开放「生成纪要」入口
+            boolean canGenerate = endedNow && isHost && meeting != null
+                    && meeting.getRecordingStatus() == RecordingStatus.SAVED;
+            if (canGenerate) {
+                view.setMinutesBanner("该会议录制文件有效，但尚未生成纪要；点击「生成纪要」立即转写", "info");
+                view.setRegenerateButtonText("生成纪要");
+                view.setRegenerateEnabled(true);
+            } else {
+                view.setRegenerateButtonText("重新生成纪要");
+                view.setMinutesBanner(endedNow
+                        ? "该会议暂无纪要记录（可能录制文件异常未触发生成）"
+                        : "会议结束后将自动生成会议纪要（本地 Whisper 转写）", "info");
+                view.setRegenerateEnabled(false);
+            }
             view.setOpenMinutesVisible(false);
-            view.setRegenerateEnabled(false);
             return;
         }
+        view.setRegenerateButtonText("重新生成纪要");
         if (st == MinutesStatus.DONE) {
             String text = "纪要已生成：" + (m.getWordCount() == null ? 0 : m.getWordCount()) + " 字，转写耗时 "
                     + UiCommon.formatMillisAsSeconds(m.getTranscribeMs())
@@ -1220,7 +1328,8 @@ public final class MeetingRoomController implements MediaListener {
     }
 
     private record EndOutcome(Meeting meeting, boolean recordingOk, RecordingResult recording,
-                              boolean triggeredMinutes, String minutesError, int durationSec) {
+                              boolean triggeredMinutes, String minutesError, int durationSec,
+                              String relPath, long bytes) {
     }
 
     private record MinutesSnapshot(Minutes minutes, boolean generating) {

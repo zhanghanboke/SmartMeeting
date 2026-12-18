@@ -629,6 +629,13 @@ public final class MeetingRoomView extends BorderPane {
         regenerateButton.setDisable(!enabled);
     }
 
+    /**
+     * 纪要按钮文案：默认「重新生成纪要」；异常恢复后「t_minutes 无行但录制有效」时改为「生成纪要」。
+     */
+    public void setRegenerateButtonText(String text) {
+        regenerateButton.setText(text == null || text.isBlank() ? "重新生成纪要" : text);
+    }
+
     public void setOpenMinutesVisible(boolean visible) {
         openMinutesButton.setVisible(visible);
         openMinutesButton.setManaged(visible);

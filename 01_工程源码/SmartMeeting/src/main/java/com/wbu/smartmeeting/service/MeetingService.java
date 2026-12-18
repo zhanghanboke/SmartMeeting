@@ -48,6 +48,12 @@ public interface MeetingService {
     List<Meeting> listByUser(long userId);
 
     /**
+     * 启动补生成用：已结束（ENDED）、录制有效（SAVED）且 {@code t_minutes} 中<b>没有</b>该 meeting_no 记录的会议号，
+     * 按 id 升序。已有 FAILED/DONE 纪要行的会议不返回（FAILED 走 {@code MinutesService.retry}）。
+     */
+    List<String> listEndedSavedWithoutMinutes();
+
+    /**
      * 录制落盘回写（由 RecordingService 调用）：写 recording_path / recording_size / recording_status / duration_sec。
      * 传 null / 负数表示“本次不修改该列”。
      */

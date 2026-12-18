@@ -15,7 +15,14 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class FrameReassembler {
 
     public static final long STALE_MS = 500;
-    private static final int MAX_BUFFERED_FRAMES = 64;
+    /**
+     * 并发活跃半帧上限：超过 {@code MAX_BUFFERED_FRAMES} 先 sweep 清超时半帧；
+     * 达到硬上限 {@code HARD_LIMIT_FRAMES = 2×} 后不再为"新帧号"新建缓冲（已在收的半帧不受影响），
+     * 防畸形分片海量 frameSeq 造成内存尖峰。
+     */
+    public static final int MAX_BUFFERED_FRAMES = 64;
+    /** 硬上限（= 2 × MAX_BUFFERED_FRAMES）：达到后新帧号的分片直接丢弃。 */
+    public static final int HARD_LIMIT_FRAMES = MAX_BUFFERED_FRAMES * 2;
     /** fragTotal 的合理上限（1200B * 4096 ≈ 4.9MB，超过必是脏数据）。 */
     private static final int MAX_FRAGMENTS = 4096;
 
@@ -46,10 +53,14 @@ public final class FrameReassembler {
         if (h.fragTotal() > MAX_FRAGMENTS || h.fragSeq() >= h.fragTotal()) {
             return null;
         }
-        if (buffers.size() > MAX_BUFFERED_FRAMES) {
-            sweep(System.currentTimeMillis());
-        }
         FrameKey key = new FrameKey(h.roomId(), h.senderId(), (int) h.mediaType(), h.frameSeq());
+        if (buffers.size() >= MAX_BUFFERED_FRAMES) {
+            sweep(System.currentTimeMillis());
+            // 硬上限：已到 2× 且该帧此前没开缓冲 → 直接丢（已存在的半帧仍可继续收齐）
+            if (!buffers.containsKey(key) && buffers.size() >= HARD_LIMIT_FRAMES) {
+                return null;
+            }
+        }
         Buffer buf = buffers.computeIfAbsent(key, k -> new Buffer(h.fragTotal(), System.currentTimeMillis()));
         if (buf.frags.length != h.fragTotal()) {
             buffers.remove(key);

@@ -91,6 +91,12 @@ public class MinutesServiceImpl implements MinutesService {
     /** 起始区的互斥锁：保证“检查有没有在跑 + 落 PENDING + 提交任务”是原子的。 */
     private final Object startLock = new Object();
 
+    /**
+     * 应用是否正在关闭：{@link #shutdown()} 先置 true 再 {@code shutdownNow()}。
+     * 关闭导致的任务中断<b>不写 FAILED</b>（保留 PENDING，下次启动可重新生成），避免把“用户关窗口”误记成“转写失败”。
+     */
+    private volatile boolean shuttingDown = false;
+
     public MinutesServiceImpl(MeetingDao meetingDao, MeetingMemberDao memberDao, MinutesDao minutesDao,
                               MeetingEventDao eventDao) {
         this.meetingDao = meetingDao;
@@ -207,7 +213,15 @@ public class MinutesServiceImpl implements MinutesService {
                     result = runTask(meeting, minutes);
                 } catch (Throwable t) {
                     // runTask 内部已兜底；这里是最后一道保险，保证 Future 一定完成
-                    result = fail(no, meeting, reasonOf(t));
+                    result = shuttingDown ? null : fail(no, meeting, reasonOf(t));
+                }
+                if (result == null) {
+                    // 应用关闭被中断：回读库里当前状态（通常仍是 PENDING）返回，避免调用方拿 null
+                    try {
+                        result = minutesDao.findByMeetingNo(no);
+                    } catch (RuntimeException ignored) {
+                        // 回读失败就算了
+                    }
                 }
                 inFlight.remove(no, future);
                 future.complete(result);
@@ -294,6 +308,11 @@ public class MinutesServiceImpl implements MinutesService {
                     + result.elapsedMs() + "ms，总耗时=" + (System.currentTimeMillis() - started) + "ms");
             return target;
         } catch (Throwable t) {
+            if (shuttingDown) {
+                // 应用退出打断（executor.shutdownNow 的 interrupt / ffmpeg 被杀）：不写 FAILED、不动旧内容，保留 PENDING
+                LOG.info("应用关闭，纪要任务中断，保留 PENDING 待下次重新生成：meetingNo=" + no);
+                return null;
+            }
             String reason = reasonOf(t);
             LOG.log(Level.WARNING, "纪要生成失败：meetingNo=" + no + " -> " + reason, t);
             return fail(no, meeting, reason);
@@ -316,7 +335,7 @@ public class MinutesServiceImpl implements MinutesService {
         pb.directory(FileUtil.storageRoot().toFile());
         pb.redirectErrorStream(true);
 
-        StringBuilder output = new StringBuilder();
+        StringBuffer output = new StringBuffer();
         Process process = null;
         try {
             process = pb.start();
@@ -330,7 +349,7 @@ public class MinutesServiceImpl implements MinutesService {
             int exit = process.exitValue();
             drain.join(1000L);
             if (exit != 0) {
-                LOG.warning("ffmpeg 抽音频失败（exit=" + exit + "）：" + abbreviate(output.toString(), 500));
+                LOG.warning("ffmpeg 抽音频失败（exit=" + exit + "）：" + abbreviate(output, 500));
                 throw new BusinessException(ErrorCode.IO_ERROR, MSG_AUDIO_EXTRACT_FAILED);
             }
             long wavSize = FileUtil.sizeOf(wav);
@@ -352,7 +371,7 @@ public class MinutesServiceImpl implements MinutesService {
         }
     }
 
-    private Thread drainAsync(Process process, StringBuilder sink) {
+    private Thread drainAsync(Process process, StringBuffer sink) {
         Thread t = new Thread(() -> {
             try (BufferedReader reader = new BufferedReader(
                     new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
@@ -503,6 +522,7 @@ public class MinutesServiceImpl implements MinutesService {
 
     @Override
     public void shutdown() {
+        shuttingDown = true;
         executor.shutdownNow();
         inFlight.clear();
         LOG.info("纪要后台线程池已关闭");
@@ -525,11 +545,11 @@ public class MinutesServiceImpl implements MinutesService {
         return s.length() <= max ? s : s.substring(0, max);
     }
 
-    private static String abbreviate(String s, int max) {
+    private static String abbreviate(CharSequence s, int max) {
         if (s == null) {
             return "";
         }
-        String one = s.replace('\n', ' ').replace('\r', ' ').trim();
+        String one = s.toString().replace('\n', ' ').replace('\r', ' ').trim();
         return one.length() <= max ? one : one.substring(0, max) + "…";
     }
 }

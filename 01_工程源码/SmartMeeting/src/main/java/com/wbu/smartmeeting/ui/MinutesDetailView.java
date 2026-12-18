@@ -7,7 +7,10 @@ import com.wbu.smartmeeting.event.MinutesReadyEvent;
 import com.wbu.smartmeeting.model.Meeting;
 import com.wbu.smartmeeting.model.MeetingMember;
 import com.wbu.smartmeeting.model.Minutes;
+import com.wbu.smartmeeting.model.enums.MeetingStatus;
 import com.wbu.smartmeeting.model.enums.MinutesStatus;
+import com.wbu.smartmeeting.model.enums.RecordingStatus;
+import com.wbu.smartmeeting.service.MinutesService;
 import com.wbu.smartmeeting.util.AppLogger;
 import com.wbu.smartmeeting.util.FileUtil;
 import com.wbu.smartmeeting.util.FxUtil;
@@ -317,11 +320,22 @@ public final class MinutesDetailView extends BorderPane {
                     + "会议结束并成功保存录制文件后，系统会自动调用本地 Whisper 转写生成纪要；"
                     + "若生成失败，主持人可在会议室页或本页点击「重新生成纪要」重试。");
             openDirButton.setDisable(true);
-            regenerateButton.setDisable(true);
-            setNotice(readError != null ? readError : (m != null && "ENDED".equals(String.valueOf(m.getStatus()))
-                    ? "该会议暂无纪要记录（可能录制文件无效或纪要尚未触发生成）。" : ""), "text-sub");
+            // H1：无纪要行但会议已结束、本人是主持人且录制有效（SAVED）→ 开放「生成纪要」入口
+            boolean canGenerate = isHost && m != null && m.getStatus() == MeetingStatus.ENDED
+                    && m.getRecordingStatus() == RecordingStatus.SAVED;
+            if (canGenerate) {
+                regenerateButton.setText("生成纪要");
+                regenerateButton.setDisable(false);
+                setNotice("该会议录制文件有效，但尚未生成纪要；可点击右上角「生成纪要」立即转写生成。", "text-sub");
+            } else {
+                regenerateButton.setText("重新生成纪要");
+                regenerateButton.setDisable(true);
+                setNotice(readError != null ? readError : (m != null && m.getStatus() == MeetingStatus.ENDED
+                        ? "该会议暂无纪要记录（可能录制文件无效或纪要尚未触发生成）。" : ""), "text-sub");
+            }
             return;
         }
+        regenerateButton.setText("重新生成纪要");
 
         MinutesStatus st = mn.getStatus();
         String variant = st == MinutesStatus.DONE ? "green" : (st == MinutesStatus.FAILED ? "red" : "blue");
@@ -387,25 +401,65 @@ public final class MinutesDetailView extends BorderPane {
     // ------------------------------------------------------------ 重新生成
 
     private void doRegenerate() {
-        Minutes mn = this.minutes;
-        if (mn == null) {
-            FxUtil.infoAlert("提示", "该会议暂无纪要记录，无法重新生成");
-            return;
-        }
-        if (mn.getStatus() == MinutesStatus.PENDING) {
-            FxUtil.infoAlert("提示", "纪要正在生成中，请稍候…");
-            return;
-        }
         if (!isHost) {
             FxUtil.errorAlert("仅会议主持人可执行该操作");
+            return;
+        }
+        final long userId = SessionContext.get().userId();
+        Minutes mn = this.minutes;
+
+        // H1：无纪要行（异常恢复/上次触发失败）但会议已结束且录制有效 → 直接触发生成（generateAsync）
+        if (mn == null) {
+            Meeting cur = this.meeting;
+            boolean canGenerate = cur != null && cur.getStatus() == MeetingStatus.ENDED
+                    && cur.getRecordingStatus() == RecordingStatus.SAVED;
+            if (!canGenerate) {
+                FxUtil.infoAlert("提示", "该会议暂无纪要记录，无法重新生成");
+                return;
+            }
+            if (!FxUtil.confirmAlert("生成纪要", "将根据录制文件 recordings/meeting_" + meetingNo
+                    + ".mp4 调用本地 Whisper 转写生成会议纪要，是否继续？")) {
+                return;
+            }
+            regenerateButton.setDisable(true);
+            statusBadge.setText("生成中…");
+            statusBadge.getStyleClass().removeAll("badge-green", "badge-gray", "badge-blue", "badge-red", "badge-amber");
+            statusBadge.getStyleClass().add("badge-blue");
+            setNotice("已提交生成任务，正在调用本地 Whisper 转写…（完成后本页自动刷新）", "text-sub");
+            UiCommon.runAsync("生成纪要", () -> {
+                AppContext.getInstance().getMinutesService().generateAsync(meetingNo);
+                return Boolean.TRUE;
+            }, ok -> {
+                LOG.info("纪要生成任务已提交（详情页补生成）：meetingNo=" + meetingNo);
+                loadAsync();
+            }, err -> {
+                LOG.log(Level.WARNING, "生成纪要失败：" + UiCommon.errorText(err));
+                UiCommon.showError(err);
+                loadAsync();
+            });
+            return;
+        }
+
+        MinutesService svc = AppContext.getInstance().getMinutesService();
+        boolean generating;
+        try {
+            generating = svc.isGenerating(meetingNo);
+        } catch (RuntimeException e) {
+            generating = false;
+        }
+        if (generating || mn.getStatus() == MinutesStatus.PENDING) {
+            FxUtil.infoAlert("提示", "纪要正在生成中，请稍候…（生成中「重新生成纪要」不可用）");
+            return;
+        }
+        if (mn.getId() == null) {
+            FxUtil.infoAlert("提示", "该会议暂无纪要记录，无法重新生成");
             return;
         }
         if (mn.getStatus() == MinutesStatus.DONE
                 && !FxUtil.confirmAlert("重新生成纪要", "重新生成将覆盖已有纪要文件与入库文本，是否继续？")) {
             return;
         }
-        final long userId = SessionContext.get().userId();
-        final long minutesId = mn.getId() == null ? 0L : mn.getId();
+        final long minutesId = mn.getId();
         regenerateButton.setDisable(true);
         statusBadge.setText("生成中…");
         statusBadge.getStyleClass().removeAll("badge-green", "badge-gray", "badge-blue", "badge-red", "badge-amber");
@@ -413,7 +467,7 @@ public final class MinutesDetailView extends BorderPane {
         setNotice("已提交重新生成任务，正在调用本地 Whisper 转写…", "text-sub");
 
         UiCommon.runAsync("重新生成纪要", () -> {
-            AppContext.getInstance().getMinutesService().retry(minutesId, userId);
+            svc.retry(minutesId, userId);
             return Boolean.TRUE;
         }, ok -> {
             // 任务已提交；结果通过 MinutesReadyEvent / MinutesFailedEvent 回来（loadAsync 自动刷新）
