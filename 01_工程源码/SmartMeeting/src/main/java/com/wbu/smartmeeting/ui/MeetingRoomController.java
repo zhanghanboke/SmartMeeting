@@ -176,23 +176,48 @@ public final class MeetingRoomController implements MediaListener {
         m = ms.joinByNo(meetingNo, userId);
         this.meeting = m;
 
-        MediaServerBootstrap.Info info = MediaServerBootstrap.current();
-        MediaClient c = new MediaClient();
-        c.addListener(this);
-        c.connect(info.host(), info.tcpPort(), info.udpPort());
-        this.client = c;
-        if (host) {
-            c.authenticate(userId, user.getMemberName());
-            c.createRoom(meetingNo, m.getTitle());
-        } else {
-            c.joinRoom(meetingNo, userId, user.getMemberName());
+        // M3a：媒体接入段（connect / authenticate / createRoom|joinRoom）失败时补偿回滚本次「在会」状态（写 leave_time），
+        // 避免 DB 留下幽灵参会人（会出现在成员列表与纪要参会人/关键词里）；再次进入时 joinByNo 会幂等清空 leave_time。
+        boolean joinedInDb = true;
+        try {
+            MediaServerBootstrap.Info info = MediaServerBootstrap.current();
+            MediaClient c = new MediaClient();
+            c.addListener(this);
+            c.connect(info.host(), info.tcpPort(), info.udpPort());
+            this.client = c;
+            if (host) {
+                c.authenticate(userId, user.getMemberName());
+                c.createRoom(meetingNo, m.getTitle());
+            } else {
+                c.joinRoom(meetingNo, userId, user.getMemberName());
+            }
+            LOG.info("已入会：meetingNo=" + meetingNo + ", host=" + host + ", memberId=" + c.memberId() + ", roomId=" + c.roomId());
+        } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, "媒体接入失败，回滚本次入会记录：meetingNo=" + meetingNo + "：" + e.getMessage());
+            MediaClient half = this.client;
+            this.client = null;
+            if (half != null) {
+                try {
+                    half.close();
+                } catch (RuntimeException ignored) {
+                    // 关闭半开客户端失败不影响回滚
+                }
+            }
+            try {
+                if (joinedInDb) {
+                    ms.leave(meetingNo, userId);
+                }
+            } catch (RuntimeException rollbackErr) {
+                LOG.log(Level.WARNING, "回滚入会记录失败：" + rollbackErr.getMessage());
+            }
+            throw e;
         }
-        LOG.info("已入会：meetingNo=" + meetingNo + ", host=" + host + ", memberId=" + c.memberId() + ", roomId=" + c.roomId());
 
         // 设备探测（约 1s）+ 采集管家
         MediaDeviceInfo di = DeviceDetector.detect();
         this.deviceInfo = di;
-        CaptureManager cm = new CaptureManager(c);
+        // 媒体接入段成功时 this.client 必非空（失败已在上方 catch 中回滚并抛出）
+        CaptureManager cm = new CaptureManager(this.client);
         cm.setDeviceInfo(di);
         cm.setErrorListener(msg -> FxUtil.runLater(() -> handleCaptureNotice(msg)));
         this.captureManager = cm;

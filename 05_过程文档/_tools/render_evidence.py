@@ -75,8 +75,8 @@ render("$ curl -s http://127.0.0.1:8790/health\n" + hjson + "\n\n# tools/whisper
 # ---- T04 Maven 测试输出 ----
 with open(os.path.join(EV, "_mvn_test_full.log"), encoding="utf-8", errors="replace") as f:
     lines = [l.rstrip("\n") for l in f]
-keep = [l for l in lines if ("Tests run:" in l and "in com.wbu" in l) or "BUILD SUCCESS" in l or "Total time:" in l or l.startswith("[INFO] Tests run: 101")]
-render("smartmeeting> mvn -o test\n" + "\n".join(keep), "T04_mvn_test_101全通过.png",
-       "mvn -o test 真实输出：18 个测试类 101 个测试全部通过（BUILD SUCCESS）", size=11.2)
+keep = [l for l in lines if ("Tests run:" in l and "in com.wbu" in l) or "BUILD SUCCESS" in l or "Total time:" in l or l.startswith("[INFO] Tests run: 107")]
+render("smartmeeting> mvn -o test\n" + "\n".join(keep), "T04_mvn_test_107全通过.png",
+       "mvn -o test 真实输出：19 个测试类 107 个测试全部通过（BUILD SUCCESS）", size=11.2)
 
 print("done")

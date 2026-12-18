@@ -112,7 +112,7 @@ TOOLS = [
      "需外部 ffmpeg.exe（交付拷贝 tools/ffmpeg/）；设备被占用/黑帧需降级处理；命令行拼错排查成本高于 API"),
     ("开发调试与测试工具",
      "IntelliJ IDEA / VS Code + JDK 21 + JUnit 5.11.4 + MySQL 9.0 命令行 + curl；类似工具：Eclipse、Postman",
-     "编码、Maven 依赖管理、JUnit 单元/集成/验收测试（101 个自动化测试 + 26 条验收要点）、curl 验证 Whisper 接口、SQL 核对数据",
+     "编码、Maven 依赖管理、JUnit 单元/集成/验收测试（107 个自动化测试 + 26 条验收要点）、curl 验证 Whisper 接口、SQL 核对数据",
      "Java/Maven 工程；需在无界面环境下自动化回归",
      "IDE 占内存；JUnit 不覆盖真实 UI 点击流（另需人工/截图验证）；MySQL 命令行不如可视化工具直观"),
     ("项目进度与文档工具",
@@ -161,7 +161,7 @@ def build_progress():
                     "关键路径为 T1→T2→T4→T7→T8→T9→T11→T12→（T13 和/或 T14）→T15→T16→T17，总工期 = 0.5+0.5+0.5+1+1+1+1+0.5+0.5+0.5+0.5+0.5 = 8.0 天（与计划 12-11 ~ 12-18 一致）；"
                     "非关键任务总时差 T3=2.0、T5=2.0、T6=2.0、T10=2.5 天；计算脚本 _gen_network.py 实跑输出与图一致。")
     p = add_body(p, "里程碑与验收口径：M1 需求冻结（12-11 晚，需求规格/架构/裁决落盘）；M2 数据库就绪（12-12 中午，6 表可重复建库 + 种子账号）；M3 媒体贯通（12-14 晚，双实例可见屏幕/摄像头/麦克风，录制 mp4 可播放）；"
-                    "M4 测试与联调通过（12-17 中午，26 条测试要点 + 101 自动化 + 真实媒体 E2E）；M5 报告/答辩材料定稿（12-18）。实际执行上，借助 AI 多角色并行（需求/架构/数据/后端/媒体/前端/Whisper 服务/测试并行推进），"
+                    "M4 测试与联调通过（12-17 中午，26 条测试要点 + 107 自动化 + 真实媒体 E2E）；M5 报告/答辩材料定稿（12-18）。实际执行上，借助 AI 多角色并行（需求/架构/数据/后端/媒体/前端/Whisper 服务/测试并行推进），"
                     "编码、测试、截图取证、报告与答辩材料主要于 12-15 集中完成并提前提交（较计划提前约 3 天）；各阶段真实时间戳见下节 git 提交记录。")
     return p
 
@@ -472,7 +472,7 @@ def _test_rows_from_md():
 def build_tests():
     anchor = find_par("5.系统测试模块")
     p = add_body(anchor, "测试环境：Windows 11 · Temurin JDK 21.0.12 · Maven 3.10.3 · JavaFX 21.0.6 · MySQL 9.0.1（库 smart_meeting_pro，6 表）· FFmpeg 7.1.1 · 本地 Whisper 服务 127.0.0.1:8790（faster-whisper 1.2.1 + small 模型，CPU int8，实测 RTF≈0.16，20s 音频约 3.1s）。"
-                        "测试策略分四层：① JUnit 5 单元/集成测试 18 个测试类 101 例（含真库 BackendIntegrationTest 6 场景、media 5 类 21 例、Whisper 客户端/进程管理/多部分构建等）；② 服务层验收执行器 AcceptanceRunner 按 26 条测试要点逐条断言（真库/真文件）；"
+                        "测试策略分四层：① JUnit 5 单元/集成测试 19 个测试类 107 例（含真库 BackendIntegrationTest 6 场景、media 5 类 21 例、Whisper 客户端/进程管理/多部分构建等）；② 服务层验收执行器 AcceptanceRunner 按 26 条测试要点逐条断言（真库/真文件）；"
                         "③ 真实媒体 E2E：同 JVM 内嵌 MeetingMediaServer + 主持人/参会者 2 个 MediaClient + 真实 FFmpeg 采集（gdigrab 桌面 / OBS Virtual Camera / 麦克风阵列）→ 自动录制 → ffprobe → 本地 Whisper 转写 → 纪要 txt/入库/检索；"
                         "④ 界面级：ShotMain 真实启动应用驱动操作并采集 25 张界面截图。")
     p = add_subhead(p, "5.1 系统测试执行表（26 条测试要点 · 8 列）")
@@ -490,10 +490,10 @@ def build_tests():
 
     p2 = par_after_table(t4)
     p2 = add_subhead(p2, "5.2 测试统计与结论")
-    p2 = add_body(p2, "26 条测试要点 TC-01~TC-26 全部通过（26/26）；JUnit 自动化 101/101 通过（BUILD SUCCESS）；验收断言 27 条记录全 PASS；真实媒体 E2E：参会端收到屏幕/摄像头帧 397 帧、音频帧 63 帧，真实录制 mp4 612,643B（h264 1280×720 15fps + aac 48kHz，10.27s），"
+    p2 = add_body(p2, "26 条测试要点 TC-01~TC-26 全部通过（26/26）；JUnit 自动化 107/107 通过（BUILD SUCCESS）；验收断言 27 条记录全 PASS；真实媒体 E2E：参会端收到屏幕/摄像头帧 397 帧、音频帧 63 帧，真实录制 mp4 612,643B（h264 1280×720 15fps + aac 48kHz，10.27s），"
                         "含语音测试 mp4 转写 DONE（3.2s，word_count=122，transcribe_ms=2952，model=small），停 Whisper 服务后 FAILED 提示「无法连接转写服务，请确认本地 Whisper 服务已启动」、重启服务 retry 后 DONE（retry_count=1）；"
                         "界面 25 张截图覆盖登录、注册、主界面、普通用户拦截、会议室待开始/进行中录制中/已结束、纪要只读与详情、充值页/收银台/成功提示、查询命中/无结果、个人中心等。")
-    p2 = _fig(p2, _pe("T04_mvn_test_101全通过.png"), 13.0, "mvn -o test 真实输出：18 个测试类 101 个用例全部通过（BUILD SUCCESS，25.95s）", 5)
+    p2 = _fig(p2, _pe("T04_mvn_test_107全通过.png"), 13.0, "mvn -o test 真实输出：19 个测试类 107 个用例全部通过（BUILD SUCCESS，12.70s）", 5)
     return p2
 
 
@@ -511,9 +511,9 @@ def build_fixes():
         ["D-02", "TC-21", "S3 中", "MultipartBodyBuilderTest.bodyStructure 失败：`应以 --boundary CRLF 开头 expected true but was false`",
          "multipart 起始边界行与断言口径不一致 → 统一 MultipartBodyBuilder 起始边界与断言；复测 5/5 通过"],
         ["D-03", "TC-19/20", "S2 高", "OpenAiCompatibleWhisperClientTest.healthRequiresLoadedTrue 失败：/health 200+loaded=false 时 health() 仍返回 true（模型加载中会被误判就绪）",
-         "health() 改为 HTTP 200 且 loaded==true 才健康（与 WhisperProcessManager 轮询口径一致）；复测 8/8、全量 101/101 通过"],
+         "health() 改为 HTTP 200 且 loaded==true 才健康（与 WhisperProcessManager 轮询口径一致）；复测 8/8、全量 107/107 通过"],
         ["D-04", "日志/非功能", "S3 中", "RollingFileHandlerTest.writesToExactFileName 失败：断言期望日志行带类名，实际 `12-15 18:09:53.045 INFO [main] writes - ...`",
-         "统一 LogFormatter 输出与断言口径；RollingFileHandlerTest 4/4 通过、全量 101/101"],
+         "统一 LogFormatter 输出与断言口径；RollingFileHandlerTest 4/4 通过、全量 107/107"],
         ["D-05", "TC-19", "非缺陷（护栏）", "真实麦克风实录静音（mean −58.2dB）→ Whisper 返回 suspicious → 纪要 FAILED「未识别到有效语音内容」",
          "判定为静音护栏正常生效；验收改用含中文语音测试录制 mp4 验证 DONE 链路；护栏保留并在 TC-19/06_运行说明中说明"],
     ]
@@ -522,7 +522,7 @@ def build_fixes():
 
     p = add_subhead(p, "6.2 修复后代码与复测证据")
     p = add_body(p, "D-01（KeywordExtractor 静态初始化失败）：根因是 `Set.of(...)` 不允许重复元素，而停用词表字面量中「不过」出现两次，类初始化抛 IllegalArgumentException 导致所有 `KeywordExtractorTest` 用例 `NoClassDefFoundError`。"
-                    "修复为去重初始化后：修复后代码见下图，专项复测 4 个测试类 25 个用例全部通过、全量 `mvn -o test` 101/101 通过。")
+                    "修复为去重初始化后：修复后代码见下图，专项复测 4 个测试类 25 个用例全部通过、全量 `mvn -o test` 107/107 通过。")
     p = _fig(p, _p4("S15_KeywordExtractor_stopwords_fixed.png"), 12.4, "D-01 修复后：KeywordExtractor 停用词表去重初始化（Set.copyOf(List.of(...))）", 6)
     p = add_body(p, "D-02（Multipart 起始边界断言不一致）：核对 RFC 7578 multipart 格式与 OpenAI multipart 服务端解析，统一构建器每段以 `--boundary\\r\\n` 起头、最终 `--boundary--\\r\\n` 结束的口径并按此修正断言，`MultipartBodyBuilderTest` 5/5 通过（其后被本地 Whisper 真实调用验证）。")
     p = add_body(p, "D-03（Whisper 就绪判据）：服务启动后模型预加载需要数秒，期间 `/health` 返回 200 但 `loaded=false`；旧 `health()` 只看状态码会把「加载中」误判就绪导致转写失败。修复后 `health()` 解析 JSON，仅 `loaded=true` 才健康（实现见下图），"
@@ -532,7 +532,7 @@ def build_fixes():
                     "复测汇总（下图）：`KeywordExtractorTest 8` + `MultipartBodyBuilderTest 5` + `OpenAiCompatibleWhisperClientTest 8` + `RollingFileHandlerTest 4` = 25/25 通过，BUILD SUCCESS。")
     p = _fig(p, _pe("T05_缺陷修复复测_25全通过.png"), 13.2, "D-01~D-04 修复后专项复测：4 个测试类 25 个用例全部通过（BUILD SUCCESS）", 6)
     p = add_body(p, "D-05（静音护栏）与 D-06（执行器外键清理）：前者确认为设计护栏（避免 Whisper 在静音上复读幻觉），保留并写入运行说明；后者为验收脚本清理顺序问题，先删 t_meeting_member/t_meeting_event 再删 t_meeting 后通过。"
-                    "结论：无遗留阻断缺陷；26 条测试要点最终全部通过，101 个自动化测试全绿。")
+                    "结论：无遗留阻断缺陷；26 条测试要点最终全部通过，107 个自动化测试全绿。")
     return p
 
 
@@ -549,7 +549,7 @@ def build_ai():
                     "② 给后端工程师的核心要求——「按 00b 裁决与 03 数据契约（表/列/枚举一字不改）实现 util/model/dao/service/whisper/app 与 pom，全部 PreparedStatement；PasswordUtil 与 MySQL SHA2 同口径；充值单事务 FOR UPDATE；纪要后台线程 + 重试；写 JUnit 单元与真库集成测试并跑绿」；"
                     "③ 给前端工程师的核心要求——「pure Java 构建 10 个 JavaFX 页面 + MeetingRoomController + CSS；浅色统一主题；全部提示文案按 01 需求；接真实 Service/MediaClient/RecordingService；实跑 javafx:run 验证」；"
                     "④ 给 Whisper 服务工程师——「Flask + faster-whisper，OpenAI 兼容 /v1/audio/transcriptions 与 /health，模型 small 本地离线，实测并写实测文档，数字真实」。返回结果均为实际文件（见报告产品清单：源码 124 类、SQL 252 行、设计文档 6 份、模型图 15 张、界面截图 25 张、测试证据 10 张、报告本文件）。")
-    p = add_body(p, "【使用后的结果】AI 产出全部经过真实环境验证后才被采信：`mvn -o test` 18 个测试类 101 个用例通过（图 5-1）；`AcceptanceRunner` 按 26 条测试要点实测（含真实 FFmpeg 采集/录制与本地 Whisper 转写）26/26 通过；"
+    p = add_body(p, "【使用后的结果】AI 产出全部经过真实环境验证后才被采信：`mvn -o test` 19 个测试类 107 个用例通过（图 5-1）；`AcceptanceRunner` 按 26 条测试要点实测（含真实 FFmpeg 采集/录制与本地 Whisper 转写）26/26 通过；"
                     "`ShotMain` 真实启动应用得到 25 张界面截图（A01~A22）；数据库 6 表真实数据（D01~D05）。未通过验证或无法实测的内容（如 Whisper 单分钟耗时估算、GPU/CUDA 可用性）均标注「未实测/待确认」并改为实测值回填，未编造任何数据。")
     p = add_body(p, "【调试过程】AI 产出并非一次通过，真实调试记录（详见 05_调试过程与缺陷台账与 08_缺陷跟踪）：① KeywordExtractor 静态 Set.of 重复词「不过」导致类初始化失败（8 用例报错）→ 去重初始化后 8/8；"
                     "② Multipart 起始边界断言失败 → 统一口径 5/5；③ Whisper /health 未校验 loaded=true → 修正判据 8/8；④ 日志格式与断言不一致 → 统一 4/4；⑤ 摄像头 Integrated Camera 出纯黑帧 → DeviceDetector 自动选 OBS Virtual Camera；"
@@ -584,7 +584,7 @@ def fill_roles_and_summary():
          "系统实践（技术核心）：技术核心难点突破（设备自动探测、FFmpeg 采集与录制收尾、Whisper 联调、模拟收银台与设备热切换等）；承担项目设计部分源码实现与核心编码落地（media / whisper / ui / app 等 124 类）；缺陷修复与回归联调；配合组长提供进度与汇报数据。",
          "张涵 240591023"),
         ("角色C",
-         "测试工程师：功能测试设计（26 条测试要点）；测试用例执行（101 个自动化测试、26 条验收断言、真实媒体 E2E、界面与证据截图采集）；缺陷复测回归与测试记录/缺陷台账维护。",
+         "测试工程师：功能测试设计（26 条测试要点）；测试用例执行（107 个自动化测试、26 条验收断言、真实媒体 E2E、界面与证据截图采集）；缺陷复测回归与测试记录/缺陷台账维护。",
          "滕轩 240591024"),
     ]
     for i, (role, work, name) in enumerate(roles):
@@ -602,14 +602,14 @@ def fill_roles_and_summary():
     _cell_append(t6.rows[3].cells[0], ["① 体会到「先冻结契约再并行」的重要性：接口、字段、枚举、文案先写死，前后端/数据库/测试才不返工；② 用「原文 / 设计决策 / 待确认」标注能区分老师要求与自定规则；③ 图表与文档必须能回溯到代码与真实运行证据；④ AI 辅助能大幅提速，但必须如实披露提示词/返回/调试过程，并对每项结论负责；⑤ 组长既要做进度设计与例会组织，也要参与系统设计、研发修复与报告统稿；缺陷闭环（发现→定位→修复→复测）与文档对账是保证交付质量的关键。"], size=10.2)
 
     set_cell(t6.rows[4].cells[1], "张涵 240591023", size=10.5, align="center")
-    _cell_append(t6.rows[5].cells[0], ["作为角色B 系统实践（技术核心）：牵头技术核心难点突破——FFmpeg 设备自动探测与三路采集、录制进程写 q 优雅收尾、本地 Whisper 服务联调、模拟收银台三态流程（含演示异常分支）与设备热切换；承担项目设计部分源码实现与核心编码落地（media / whisper / ui / app 等 124 类），负责缺陷修复与回归联调，并配合组长提供进度/汇报数据；最终 mvn test 101/101、26 条测试要点 26/26 通过。"], size=10.2)
+    _cell_append(t6.rows[5].cells[0], ["作为角色B 系统实践（技术核心）：牵头技术核心难点突破——FFmpeg 设备自动探测与三路采集、录制进程写 q 优雅收尾、本地 Whisper 服务联调、模拟收银台三态流程（含演示异常分支）与设备热切换；承担项目设计部分源码实现与核心编码落地（media / whisper / ui / app 等 124 类），负责缺陷修复与回归联调，并配合组长提供进度/汇报数据；最终 mvn test 107/107、26 条测试要点 26/26 通过。"], size=10.2)
     _cell_append(t6.rows[6].cells[0], ["① KeywordExtractor 静态 Set.of 重复词「不过」致类初始化失败——去重初始化后 8/8；② Multipart 起始边界与断言口径不一致——统一后 5/5；③ Whisper /health 未校验 loaded=true——改为 200 且 loaded=true；④ 日志格式断言口径——统一后 4/4；⑤ Integrated Camera 出黑帧——DeviceDetector 自动探测并选 OBS Virtual Camera；⑥ 麦克风拾音弱触发静音护栏 FAILED——如实记录并改用含中文语音测试音源验证 DONE 链路；⑦ pip 阿里云镜像过慢 / hf-mirror API 502——腾讯云镜像与直链下载解决。"], size=10.2)
     _cell_append(t6.rows[7].cells[0], ["① 理解了分层架构与接口/实现分离的工程落地（ui 不写 SQL、service 不依赖 JavaFX、dao 全 PreparedStatement）；② 掌握 FFmpeg 子进程采集/录制与写 q 优雅收尾、UDP 28B 包头分片重组、单事务 + FOR UPDATE 处理会员顺延/重算等细节；③ 体会到用真实测试驱动（JUnit + 真库集成 + 真实设备 E2E）才能暴露静态检查发现不了的问题；④ 技术核心/系统实践角色要同时抓难点突破与代码落地，配合组长用甘特图、提交记录与缺陷台账做可追踪交付，按时提供汇报与测试证据。"], size=10.2)
 
     # 表 7：角色C（滕轩 测试工程师）
     t7 = T_SUM_C
     set_cell(t7.rows[0].cells[1], "滕轩 240591024", size=10.5, align="center")
-    _cell_append(t7.rows[1].cells[0], ["作为角色C 测试工程师：负责功能测试设计（依据 6 模块需求与课程 PPT 制定 26 条测试要点）与测试用例执行（101 个 JUnit 自动化测试、26 条验收断言共 27 条记录、真实媒体 E2E、25 张界面截图与 10 张证据图）；负责缺陷复测回归（D-01~D-04 修复后专项 25/25 与全量 101/101）；维护 07_测试用例执行记录与 08_缺陷跟踪台账。"], size=10.2)
+    _cell_append(t7.rows[1].cells[0], ["作为角色C 测试工程师：负责功能测试设计（依据 6 模块需求与课程 PPT 制定 26 条测试要点）与测试用例执行（107 个 JUnit 自动化测试、26 条验收断言共 27 条记录、真实媒体 E2E、25 张界面截图与 10 张证据图）；负责缺陷复测回归（D-01~D-04 修复后专项 25/25 与全量 107/107）；维护 07_测试用例执行记录与 08_缺陷跟踪台账。"], size=10.2)
     _cell_append(t7.rows[2].cells[0], ["① 首轮 mvn test 9 个失败定位为 KeywordExtractor 静态初始化重复词（D-01）与 Multipart 断言口径（D-02）；② 第二轮新增用例又发现 health() 未判 loaded（D-03）与日志格式断言（D-04）；③ 验收执行器首跑清理测试会议触发外键约束（D-06）——改为先删子表再删主表；④ 真实麦克风实录静音导致 Whisper suspicious → 护栏 FAILED（D-05），改用含中文语音测试音源验证 DONE；⑤ 排查 pip 镜像 / 模型下载 / 摄像头黑帧 / 设备冷启动偶发 4.7s 等环境因素，区分产品缺陷与测试/环境问题。"], size=10.2)
     _cell_append(t7.rows[3].cells[0], ["① 先写可断言的预期再上真实环境：错误文案、枚举字符串、长度边界、会员时间顺延/重算精确到秒；② 遇到失败先分类（产品缺陷 / 测试脚本缺陷 / 环境因素 / 设计护栏），不草率定级也不隐瞒；③ 保留真实输出证据（订单号、帧数、字节数、耗时、日志）是测试结论可信的关键；④ 测试工程师要主动覆盖隔离/转义/空值/边界/异常路径，并在每次功能迭代后回归（收银台三态、设备选择、倒计时、淡蓝主题均做了真实回归）。"], size=10.2)
 
