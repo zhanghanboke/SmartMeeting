@@ -188,9 +188,11 @@ def build_trace():
     p = add_body(anchor, "任务书建议使用 TortoiseSVN 留存源码和文档的提交痕迹。本机未安装 TortoiseSVN / SVN（实测 `which svn` 为空），按任务书「也可以使用其它工具」的口径，"
                         "改用本机已配置的 Git 2.x，并新建 GitHub 公开远程仓库 zhanghanboke/SmartMeeting（本机 SSH 密钥已通过 `ssh -T git@github.com` 验证，`git push` 成功），"
                         "将源码、SQL、设计文档、报告底稿、图稿脚本统一纳入同一仓库，按开发阶段做有意义的多次提交（源码与文档同仓留痕）。")
-    summary = "、".join(f"{c[2]}" for c in commits[:12])
+    def _short(s, n=36):
+        return s if len(s) <= n else s[:n] + "…"
+    summary = "、".join(_short(c[2]) for c in commits[:12])
     p = add_body(p, f"提交历史（`git log` 真实输出，见图 2-1）：仓库已跟踪 {n_files} 个文件、累计 {len(commits)} 次提交，"
-                    f"各次提交对应开发阶段：{'；'.join(f'{c[0]} {c[2]}' for c in commits[:12])}。")
+                    f"各次提交对应开发阶段：{'；'.join(f'{c[0]} {_short(c[2])}' for c in commits[:12])}。")
     img1 = os.path.join(FIG, "进度与提交痕迹", "02_git_log_提交记录.png")
     if os.path.exists(img1):
         p = add_picture(p, img1, 15.6, "图 2-1 Git 提交记录（git log --oneline --stat 真实输出）")

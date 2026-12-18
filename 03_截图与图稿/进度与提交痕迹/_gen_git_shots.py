@@ -14,7 +14,11 @@ def git(*args):
                           capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
 
 
-log = git("log", "--date=format:%m-%d %H:%M", "--pretty=format:%h %ad %s")
+def _short(s, n=58):
+    return s if len(s) <= n else s[:n] + "…"
+
+
+log = "\n".join(_short(ln) for ln in git("log", "--date=format:%m-%d %H:%M", "--pretty=format:%h %ad %s").splitlines())
 commits = log.splitlines()
 n_files = len(git("ls-files").splitlines())
 
