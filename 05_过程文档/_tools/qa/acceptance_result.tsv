@@ -1,4 +1,4 @@
-TC-01	PASS	注册成功：t_user 新行 id=3 member_name=zhanghan01 user_type=NORMAL member_start_time=NULL member_end_time=NULL create_time=2026-12-15 19:14:58 contact=13593800419 hash=842ee55cbfa1…(SHA-256+盐)
+TC-01	PASS	注册成功：t_user 新行 id=3 member_name=zhanghan01 user_type=NORMAL member_start_time=NULL member_end_time=NULL create_time=2026-12-15 19:14:58 contact=13800001001 hash=842ee55cbfa1…(SHA-256+盐)
 TC-02	PASS	提示文案="该会员名称已被注册，请更换"；t_user 中 zhanghan01 行数=1
 TC-03	PASS	①空提交="请填写完整的注册信息"；②名称zh="会员名称为 4~20 位，需以字母开头，仅含字母、数字、下划线"；③密码123456="密码为 8~20 位，需同时包含字母和数字"；④手机号10位="请输入正确的 11 位手机号"
 TC-04	PASS	3位abc=拒绝("会员名称为 4~20 位，需以字母开头，仅含字母、数字、下划线")；4位abcd=通过；20位=通过；21位=拒绝；两次密码不一致="两次输入的密码不一致"

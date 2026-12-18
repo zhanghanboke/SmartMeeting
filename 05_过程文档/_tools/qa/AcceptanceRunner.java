@@ -82,7 +82,7 @@ public class AcceptanceRunner {
     static Path ROOT;
     static final String HOST_NAME = "zhanghan01";
     static final String HOST_PWD = "Abc123456";
-    static final String HOST_CONTACT = "13593800419";
+    static final String HOST_CONTACT = "13800001001";
     static final String GUEST_NAME = "qaguest";
     static final String GUEST_PWD = "Guest1234";
     static String E2E_NO = null;
@@ -162,7 +162,7 @@ public class AcceptanceRunner {
             boolean ok = db != null && db.getUserType() == UserType.NORMAL && db.getMemberStartTime() == null
                     && db.getMemberEndTime() == null && db.getCreateTime() != null && db.getContact().equals(HOST_CONTACT);
             rec("TC-01", ok, "注册成功：t_user 新行 id=" + db.getId() + " member_name=zhanghan01 user_type=NORMAL member_start_time=NULL member_end_time=NULL create_time="
-                    + shortTime(db.getCreateTime()) + " contact=13593800419 hash=" + db.getPasswordHash().substring(0, 12) + "…(SHA-256+盐)");
+                    + shortTime(db.getCreateTime()) + " contact=13800001001 hash=" + db.getPasswordHash().substring(0, 12) + "…(SHA-256+盐)");
         } catch (Throwable t) { rec("TC-01", false, "异常：" + t); }
     }
 
@@ -175,8 +175,8 @@ public class AcceptanceRunner {
 
     static void tc03() throws Exception {
         String m1 = errMsg(() -> userSvc.register(new RegisterRequest("", "", "", "")));
-        String m2 = errMsg(() -> userSvc.register(new RegisterRequest("zh", "Abc12345", "Abc12345", "13593800419")));
-        String m3 = errMsg(() -> userSvc.register(new RegisterRequest("qapwd1", "123456", "123456", "13593800419")));
+        String m2 = errMsg(() -> userSvc.register(new RegisterRequest("zh", "Abc12345", "Abc12345", "13800001001")));
+        String m3 = errMsg(() -> userSvc.register(new RegisterRequest("qapwd1", "123456", "123456", "13800001001")));
         String m4 = errMsg(() -> userSvc.register(new RegisterRequest("qatel1", "Abc12345", "Abc12345", "1359380041")));
         boolean ok = m1 != null && m1.contains("请填写完整的注册信息") && m2 != null && m2.contains("4~20")
                 && m3 != null && m3.contains("密码为 8~20") && m4 != null && m4.contains("11 位手机号");

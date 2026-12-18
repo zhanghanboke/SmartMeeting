@@ -7,7 +7,7 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 rows = json.load(open(os.path.join(ROOT, "05_过程文档", "_tc_rows.json"), encoding="utf-8"))
 
 ACTUAL = {
-"TC-01": "通过：注册返回 User；t_user 新行 member_name='zhanghan01'，user_type='NORMAL'，member_start_time/member_end_time=NULL，create_time=2026-12-15 19:14:58，contact=13593800419，password_hash=64 位 hex(SHA-256(salt+明文))。界面：A03 注册页（只读展示 用户类型/会员起止/创建时间）→ A04 注册成功提示 → A04b 回登录页回填会员名称。",
+"TC-01": "通过：注册返回 User；t_user 新行 member_name='zhanghan01'，user_type='NORMAL'，member_start_time/member_end_time=NULL，create_time=2026-12-15 19:14:58，contact=13800001001，password_hash=64 位 hex(SHA-256(salt+明文))。界面：A03 注册页（只读展示 用户类型/会员起止/创建时间）→ A04 注册成功提示 → A04b 回登录页回填会员名称。",
 "TC-02": "通过：提示「该会员名称已被注册，请更换」；t_user 中 zhanghan01 仍只有 1 行。",
 "TC-03": "通过：①全空提交→「请填写完整的注册信息」；②名称 zh→「会员名称为 4~20 位，需以字母开头，仅含字母、数字、下划线」；③密码 123456→「密码为 8~20 位，需同时包含字母和数字」；④手机号 10 位→「请输入正确的 11 位手机号」。",
 "TC-04": "通过：abc(3 位)/21 位被拒（4~20 位提示）；abcd(4 位)/20 位合法名通过；两次密码不一致→「两次输入的密码不一致」。",

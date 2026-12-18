@@ -80,7 +80,7 @@
 | dshow 设备 | 摄像头：`Integrated Camera`（另有 WebcastMate VirtualCamera / OBS Virtual Camera 等虚拟摄像头）；麦克风：`麦克风阵列 (2- Realtek(R) Audio)`（另有虚拟音频设备）。**没有扬声器环回设备时录不到系统声音，只录麦克风** |
 | 显卡 | RTX 4060 Laptop 8GB（本地 Whisper 可走 GPU，CUDA 环境待验证） |
 | Python | 3.13.12（`python` 命令）；pypi 可达；hf-mirror.com 可达（huggingface.co 不可达）；api.openai.com 超时 |
-| Git | git 可用；`user.name=zhanghanboke`、`user.email=13593800419@163.com`；有 SSH key 与 GitHub Desktop；**未装 TortoiseSVN / MS Project** |
+| Git | git 可用；`user.name=zhanghanboke`、`user.email=【本机邮箱已脱敏】`；有 SSH key 与 GitHub Desktop；**未装 TortoiseSVN / MS Project** |
 | 已有工程风格参考 | `07_实验四_网盘系统/`（Swing+Groovy+Maven，MySQL，报告已成型）；本工程另起目录 `08_期末实训_智能会议系统/` |
 
 ## 5. 交付物目录约定（主理人已建好）
