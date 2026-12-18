@@ -529,7 +529,7 @@ public final class MeetingRoomController implements MediaListener {
                     UiCommon.openFileLocation(savedPath);
                 }
                 if (out.triggeredMinutes()) {
-                    view.setMinutesBanner("纪要生成中…（已触发本地 Whisper 转写，可离开会议室，稍后在「纪要查询」查看）", "pending");
+                    view.setMinutesBanner("纪要生成中…（已触发本地 Whisper 转写，可离开会议室，稍后在「纪要查询」最近列表查看）", "pending");
                 } else {
                     view.setMinutesBanner("纪要未能自动生成：" + (out.minutesError() == null ? "未知原因" : out.minutesError()), "fail");
                 }
@@ -1116,7 +1116,7 @@ public final class MeetingRoomController implements MediaListener {
                 view.setRegenerateEnabled(isHost && m != null && m.getId() != null);
                 return;
             }
-            view.setMinutesBanner("纪要生成中…（本地 Whisper 转写中，可离开会议室，稍后在「纪要查询」查看）", "pending");
+            view.setMinutesBanner("纪要生成中…（本地 Whisper 转写中，可离开会议室；完成后会出现在「纪要查询」最近列表里）", "pending");
             view.setOpenMinutesVisible(false);
             view.setRegenerateEnabled(false);
             return;

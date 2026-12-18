@@ -432,6 +432,16 @@ public class MinutesServiceImpl implements MinutesService {
     // ------------------------------------------------------------ 查询
 
     @Override
+    public List<Minutes> listRecent(long userId, int limit) {
+        int n = Math.max(1, Math.min(50, limit));
+        // 复用 search 的 SQL（EXISTS 数据隔离 + status='DONE' + create_time DESC LIMIT 50），这里只截取前 n 条
+        List<Minutes> all = minutesDao.search(userId, List.of());
+        List<Minutes> result = all.size() <= n ? all : new ArrayList<>(all.subList(0, n));
+        LOG.info("纪要最近列表：userId=" + userId + "，返回 " + result.size() + " 条（上限 " + n + "）");
+        return result;
+    }
+
+    @Override
     public List<Minutes> search(long userId, String keyword) {
         if (keyword == null || keyword.trim().isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_PARAM, "请输入查询关键字");

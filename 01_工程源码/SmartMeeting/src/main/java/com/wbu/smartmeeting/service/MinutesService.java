@@ -40,6 +40,12 @@ public interface MinutesService {
      */
     List<Minutes> search(long userId, String keyword);
 
+    /**
+     * 最近纪要（未输入关键字时的默认列表，2026-12-18 体验补强）：仅本人主持/参加的、{@code status='DONE'} 的纪要，
+     * 按时间倒序取前 {@code limit} 条；数据隔离与排序同 {@link #search(long, String)}（{@code limit} 收敛到 1~50）。
+     */
+    List<Minutes> listRecent(long userId, int limit);
+
     /** 按会议号查纪要（未生成返回 null，由界面显示“尚未生成”）。 */
     Minutes findByMeetingNo(String meetingNo);
 

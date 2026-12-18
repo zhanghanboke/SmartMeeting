@@ -84,7 +84,7 @@ MODULES_IMPL = [
      "[hh:mm:ss] 时间戳转写全文 + 免责声明）→ 写 minutes/meeting_{会议号}.txt（UTF-8）并 upsert t_minutes（PENDING→DONE/FAILED，含 content/keywords/file_path/"
      "word_count/transcribe_ms/model）；失败显示原因并可「重新生成」。"),
     ("6", "会议既要查询",
-     "MinutesQueryView 输入关键字（空格分隔多词 AND、最多 5 词、≤30 字符；空关键字提示「请输入查询关键字」）→ MinutesService.search(userId, keyword) 校验并转义 % _ \\ "
+     "MinutesQueryView 进入页面默认展示「最近纪要」（MinutesService.listRecent(userId, 20)：本人可查看的 DONE 纪要，按时间倒序最多 20 条；点「清空」或收到 MinutesReadyEvent 刷新，不再空白）；输入关键字（空格分隔多词 AND、最多 5 词、≤30 字符；空关键字提示「请输入查询关键字」）→ MinutesService.search(userId, keyword) 校验并转义 % _ \\ "
      "→ MinutesDao.search：EXISTS (t_meeting_member … user_id=?) 数据隔离 + title/content/keywords 三列 LIKE … ESCAPE '\\' → 按时间倒序返回；列表显示命中片段（高亮）"
      "与「查看全文」（MinutesDetailView 只读全文 + 打开 txt 所在目录）；支持按会议主题、纪要正文、关键词与参会人姓名命中。"),
 ]
@@ -443,11 +443,12 @@ def build_modules():
 
     # ---------- 4.6 纪要查询 ----------
     p = add_subhead(p, "4.6 会议纪要查询模块")
-    p = add_body(p, "MinutesQueryView 输入关键字（空格分隔多词 AND、最多 5 词、总长 ≤30 字）→ MinutesService.search(userId, keyword)：校验并提示「请输入查询关键字」「关键字不能超过 30 个字符」「关键字最多 5 个」；"
+    p = add_body(p, "进入页面（及点「清空」、停留在页面时收到 MinutesReadyEvent）默认展示「最近纪要」——调用 MinutesService.listRecent(userId, 20)（复用 search 的 SQL：status='DONE' + EXISTS 数据隔离 + create_time DESC，取前 20 条），列表顶部显示「最近 N 条（未输入关键字）」，无需先输关键字即可看到本人可查看的纪要。输入关键字（空格分隔多词 AND、最多 5 词、总长 ≤30 字）点「查询」→ MinutesService.search(userId, keyword)：校验并提示「请输入查询关键字」「关键字不能超过 30 个字符」「关键字最多 5 个」；"
                     "对每个词转义 `\\` `%` `_` 包装为 `%词%`；`MinutesDao.search` 以 `status='DONE' AND EXISTS(SELECT 1 FROM t_meeting_member m WHERE m.meeting_id=t_minutes.meeting_id AND m.user_id=?)` 做数据隔离，"
                     "`(title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\' OR keywords LIKE ? ESCAPE '\\')` 逐词 AND，ORDER BY create_time DESC LIMIT 50。"
                     "结果表展示会议主题/会议号/会议时间/关键词/摘要片段（高亮匹配词）/状态，双击或「查看全文」进入纪要详情（A14）；无结果显示空状态「未找到包含『…』的会议纪要，请更换关键字后重试」；"
-                    "因生成时把参会人姓名前置写入 keywords，输入参会人姓名也能命中。")
+                    "因生成时把参会人姓名前置写入 keywords，输入参会人姓名也能命中。"
+                    "【2026-12-18 体验补强 UX-01】此前本页初始为空列表、必须输入关键字点查询才有内容，会议室「稍后在纪要查询查看」提示语易让人误以为纪要为空白；现改为进入页面自动加载「最近纪要」：MinutesService.listRecent(userId, 20) 复用 `MinutesDao.search` 同一 SQL（status='DONE' + EXISTS 隔离 + create_time DESC）取前 20 条，新纪要生成完成（MinutesReadyEvent）自动刷新、点「清空」回到最近纪要；空关键字点「查询」仍提示「请输入查询关键字」且列表不变，TC-24 口径不变；会议室纪要状态栏提示同步改为「完成后会出现在纪要查询最近列表里」。")
     p = _fig(p, _p4("S14a_MinutesServiceImpl_search.png"), 12.8, "MinutesServiceImpl.search() 关键字校验 / 转义 / 拆词（AND）", 4)
     p = _fig(p, _p4("S14b_JdbcMinutesDao_search.png"), 13.0, "JdbcMinutesDao.search() 多词 AND + EXISTS 数据隔离 + LIKE 转义 + LIMIT 50", 4)
     p = _fig(p, _pa("A15_纪要查询_关键字命中.png"), 15.4, "纪要查询——输入「答辩」命中（关键词列含参会人姓名、摘要片段高亮）", 4)

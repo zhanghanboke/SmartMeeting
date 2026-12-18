@@ -29,7 +29,7 @@
 | 3 | 会议模块 | 用 FFmpeg 实现音频、视频、屏幕共享；会议开始后录屏录音，结束后自动保存视频文件 | 创建（9 位会议号）/ 加入 → 会议室页：主持人「开始会议」→ 三路 FFmpeg 采集（gdigrab 屏幕 / dshow 摄像头 / dshow 麦克风）→ UDP 分片转发给参会者 → 录制线程写 mp4；「结束会议」收尾落盘 | `ui/MeetingRoomView + MeetingRoomController`、`media/**`、`t_meeting`、`t_meeting_member`、`t_meeting_event` |
 | 4 | 会议用户会员功能 | 普通用户可充值会员：月 30 天、季度 90 天、年 120 天（原文如此）；不必接入真实支付 | 会员充值页选套餐 → 模拟支付（不接支付宝/微信）→ 同事务写 `t_recharge_order` + 续期 `t_user.member_end_time`；未开会员不能创建会议 | `ui/RechargeView`、`service/impl/RechargeServiceImpl`、`t_recharge_order` |
 | 5 | 会议纪要模块 | 会议结束后用 Whisper 把音视频解析为纪要文本并持久化 | 结束后异步触发：FFmpeg 抽 16k 单声道 wav → 调本地 Whisper（OpenAI 风格接口）→ 组装纪要 + 关键词 → 写 `minutes/meeting_{会议号}.txt` + `t_minutes`；失败可重试 | `service/impl/MinutesServiceImpl / MinutesGenerator / KeywordExtractor`、`whisper/**`、`tools/whisper/whisper_server.py`、`t_minutes` |
-| 6 | 会议纪要查询 | 支持按会议中的关键字查询纪要文本 | 纪要查询页输入关键字（空格分词，AND 匹配 title/content/keywords）→ 列表 → 详情页全文；数据隔离：只查得到本人主持或参加的会议 | `ui/MinutesQueryView / MinutesDetailView`、`service/impl/MinutesServiceImpl`、`t_minutes` |
+| 6 | 会议纪要查询 | 支持按会议中的关键字查询纪要文本 | 纪要查询页**进入即默认列出最近 20 条本人可查看的纪要**（DONE，时间倒序；清空/新纪要生成完成自动刷新），输入关键字（空格分词，AND 匹配 title/content/keywords）→ 列表 → 详情页全文；数据隔离：只查得到本人主持或参加的会议 | `ui/MinutesQueryView / MinutesDetailView`、`service/impl/MinutesServiceImpl`（`search` / `listRecent`）、`t_minutes` |
 
 **工程亮点（答辩时可讲）**
 
@@ -293,8 +293,8 @@ curl http://127.0.0.1:8790/health
 | 8 | 主持人点「共享屏幕」 | 参会者端画面出现主持人桌面（8fps 左右）；主持人端本地也有预览；再点一次可停止 |
 | 9 | 主持人点「摄像头」「麦克风」 | 参会者端见摄像头小窗、能听到声音（同机演示请先看 §7.3 防啸叫）；参会者侧按钮为只读/禁用态（仅主持人可采集、可共享屏幕） |
 | 10 | 主持人点「结束会议」 | 状态变「已结束」，`t_meeting.status=ENDED`、`recording_path=recordings/meeting_{会议号}.mp4`、`recording_status=SAVED`；mp4 可用系统播放器打开、有画面有声音；界面出现「会议纪要生成中」 |
-| 11 | 等待自动生成纪要（10~30 秒，看「纪要查询」/提示 toast） | `minutes/meeting_{会议号}.txt` 生成；`t_minutes.status=DONE`，含标题、时间、参会人、全文、关键词；纪要详情页显示全文 |
-| 12 | 「纪要查询」输入关键字（如「会议」「项目」或转写文本里的词）回车 | 命中刚才的会议 → 点进详情看全文；换个不存在的词显示“无结果”；换成别的账号查，查不到不属于自己的会议（数据隔离） |
+| 11 | 等待自动生成纪要（10~30 秒，看会议室「会议纪要」状态条/提示 toast；生成完成后「纪要查询」最近列表自动出现） | `minutes/meeting_{会议号}.txt` 生成；`t_minutes.status=DONE`，含标题、时间、参会人、全文、关键词；纪要详情页显示全文 |
+| 12 | 进「纪要查询」先看默认的「最近 N 条（未输入关键字）」列表（无需先搜）；再输入关键字（如「会议」「项目」或转写文本里的词）回车；点「清空」回到最近列表 | 列表默认显示本人参会的最近纪要；输入关键字后只显示命中项 → 点进详情看全文；换个不存在的词显示“无结果”；换成别的账号查，查不到不属于自己的会议（数据隔离） |
 | 13* | 手机/另一台电脑在同一局域网：按 §7.2 改 `media.server.host` 后重跑 6~9 | 跨机共享屏幕/摄像头/音频正常（需放行防火墙 9527/9528） |
 
 > 若麦克风没录到人声（设备被占用、没插麦），步骤 11 会显示纪要生成失败或内容过短——这是真实的降级表现，报告「系统问题修复」里如实记录；修复/重试可在纪要详情页点重试。
